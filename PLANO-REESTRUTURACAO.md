@@ -1772,8 +1772,11 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   nenhum novo), `test:rules` **49/49** ✅ (emulador), `build` ✅, smoke test Playwright anônimo ✅
   (ver acima).
 
-- [ ] **6.17 — Estações OSCE da HM1/N1 (Biossegurança + Sinais Vitais) e melhorias no motor**
-  *(planejado e aprovado em 2026-10-10; nada executado ainda)*. Ponto de partida: os 2 roteiros
+- [x] **6.17 — Estações OSCE da HM1/N1 (Biossegurança + Sinais Vitais) e melhorias no motor**
+  *(planejado e aprovado em 2026-10-10)* — ✅ **concluído** (marcado em 2026-12-01; no ar desde
+  2026-10-12: motor estático novo, RPG Guiado, 33 estáticas + 21 casos guiados importados —
+  commit `5a0ac91`). Pontas soltas, sem bloquear: ordem das posições na PA em várias posições
+  (aguarda as professoras) e a Fase 3 opcional. Ponto de partida: os 2 roteiros
   de aula prática da N1 enviados pelo usuário (Biossegurança/Prevenção de IRAS/EPI e Sinais
   Vitais). Objetivo: estações **estáticas** e **RPG** no Luna MedClass.
 
@@ -2355,6 +2358,67 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   **Primeiro uso:** 3 simulados de Morfo da UC IX (19 + 12 + 11 questões) gerados a partir dos
   slides, roteiros preenchidos e transcrições das aulas — imagens dos slides, com os rótulos que
   entregavam a resposta recortados, e todas as dicas no formato `Tipo | texto`.
+
+- [ ] **6.26 — Plano VIP: roteiros de anatomia do aluno, banco de imagens e IA** —
+  *planejado em 2026-12-01, nada executado.*
+
+  **Pedido do usuário:** dois tipos de usuário. **Comum:** simulados estáticos e teóricos +
+  compartilhamento de arquivos (materiais). **VIP:** tudo que usa IA + montar o próprio roteiro
+  2D de anatomia, estudar e transformar em simulado (flashcard), compartilhar.
+
+  **Decisões fechadas:**
+  - **Quem é VIP:** documento `vip/{uid}` com `validoAte`, gravável **só pelo admin** (Custom
+    Claim `admin`); o aluno só lê o próprio. Validade vence sozinha → encaixa no pagamento por
+    tempo determinado que virá depois. Não fere a D5 (o aluno não grava esse documento). Por
+    ora o admin escolhe da lista de usuários numa aba "VIP" do Admin.
+  - **IA só para VIP:** hoje são o **OSCE RPG com IA** (`DynamicOsceView`) e o **Paciente
+    Virtual/Anamnese** (`OsceAIView`), que rodam sem login desde o 6.16. Passam a exigir VIP;
+    `/api/chat` passa a verificar login + VIP (`api/_lib/firebaseAuth.ts` já verifica o token)
+    — fecha a brecha registrada no CLAUDE.md. Estático e RPG Guiado continuam no comum.
+  - **Área "Teste":** **um caso de cada modo com IA** liberado para quem não é VIP
+    experimentar, com **limite global de 10 usos por dia** (todos os usuários somados), contado
+    no servidor.
+  - **Compartilhamento de roteiros:** só VIP, para a **mesma turma** (= período). Troca de
+    período limitada pelo item 6.27.
+  - **Storage:** basta ser VIP para ler as imagens.
+  - **Cota por VIP:** 200 MB de imagens e um teto mensal de gerações com IA.
+
+  **Funcionalidade:**
+  - Roteiro: escolher um **modelo pronto** (publicado pelo admin, só texto), **importar de PDF**
+    (texto extraído no navegador com pdf.js; 1 chamada de IA, só texto, devolve itens + sugestão
+    de divisão; PDF escaneado → modo manual) ou **criar do zero**.
+  - Divisão em seções (ex.: Pelve, Coxa, Perna e pé) sugerida; o aluno aprova, edita ou não divide.
+  - Cada item: uma ou mais imagens — **upload, câmera do celular** ou **banco** — com marcações
+    vetoriais (seta, reta, curva, tracejado, círculo, área esmaecida) em JSON, coordenadas 0–1.
+    A imagem nunca é "queimada"; a mesma imagem em vários itens vira **camadas** liga/desliga no
+    modo estudo; no flashcard aparece só a camada da pergunta.
+  - **Banco público por roteiro:** o aluno marca "Compartilhar no banco" (desligado por padrão);
+    a imagem fica catalogada pelo item do roteiro e é reaproveitada sem duplicar o arquivo;
+    admin pode remover qualquer imagem.
+  - Pergunta + 3 dicas: manual ou por IA, com **direcionamento por tipo** (origem, inserção,
+    ação, inervação...) no roteiro/seção, ajustável por item, rótulo no formato do 6.25. IA em
+    **1 chamada por seção**, só itens vazios, com **cache compartilhado** por
+    (resposta + tipos de dica).
+  - Estudo: modo roteiro (camadas) e **flashcard** no player do Lab (desenha a camada vetorial).
+
+  **Economia de espaço:** compressão no navegador (WebP ~1600 px, ~300 KB); hash do arquivo
+  evita duplicata; seções em subcoleção (`roteiros/{id}/secoes/{secaoId}`) para não chegar no
+  1 MB por documento; imagem só é apagada quando nenhum roteiro a usa.
+
+  **Fases (cada uma vai ao ar sozinha):** (1) VIP + aba no Admin + IA do OSCE só VIP + área
+  Teste + `/api/chat` protegido + regras com teste; (2) roteiro manual, seções, upload/câmera,
+  "Meu banco", editor 2D; (3) estudo com camadas + flashcard; (4) compartilhar com a turma,
+  duplicar, banco público, modelos do admin; (5) importar PDF + divisão (IA); (6) pergunta e
+  dicas por IA, direcionamento, cache e cota.
+
+- [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
+  2026-12-01, nada executado.* Ajusta o 6.20.
+  - Ao abrir a troca: "Você ainda pode trocar de período X vez(es) neste semestre"; com saldo
+    zero: "Limite de trocas atingido neste semestre. Fale com o administrador."
+  - Trava na **Security Rule** (o aluno grava o próprio perfil): contador por semestre que só
+    sobe de 1 em 1, junto com a troca, e no máximo 2. Admin pode liberar uma troca extra.
+  - Semestre = turma, segundo o usuário. **A confirmar:** as datas de virada do semestre
+    (proposta: janeiro–junho e julho–dezembro).
 
 
 ---
