@@ -234,6 +234,51 @@ service cloud.firestore {
         && request.resource.data.stationId in get(/databases/$(database)/documents/config/aiTrial).data.stationIds;
     }
 
+    // === ROTEIROS DE ANATOMIA DO ALUNO (item 6.26, Fase 2) ===
+    // Só VIP ativo (ou admin) cria e edita. O dono continua lendo e apagando o que é seu mesmo
+    // depois que o VIP vence — o dado é dele. Lista sempre com where('ownerId', '==', uid)
+    // (regra 3 do CLAUDE.md); a regra abaixo exige isso.
+    function isVipActive() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/vip/$(request.auth.uid))
+        && get(/databases/$(database)/documents/vip/$(request.auth.uid)).data.validUntil > request.time;
+    }
+
+    function canAuthor() {
+      return isAdmin() || isVipActive();
+    }
+
+    function ownsExisting() {
+      return isSignedIn() && resource.data.ownerId == request.auth.uid;
+    }
+
+    function ownsIncoming() {
+      return isSignedIn() && request.resource.data.ownerId == request.auth.uid;
+    }
+
+    match /roteiros/{roteiroId} {
+      allow read, delete: if ownsExisting();
+      allow create: if canAuthor() && ownsIncoming();
+      allow update: if canAuthor() && ownsExisting() && ownsIncoming();
+
+      // Uma seção por documento (Pelve, Coxa...): o app só carrega a seção aberta e nenhuma
+      // chega perto do limite de 1 MB. ownerId repetido aqui para a regra não precisar ler o pai.
+      match /secoes/{secaoId} {
+        allow read, delete: if ownsExisting();
+        allow create: if canAuthor() && ownsIncoming();
+        allow update: if canAuthor() && ownsExisting() && ownsIncoming();
+      }
+    }
+
+    // "Meu banco" de imagens: metadados da foto (o arquivo fica no Storage em roteiros/{uid}/).
+    match /roteiroImagens/{imageId} {
+      allow read, delete: if ownsExisting();
+      allow create: if canAuthor() && ownsIncoming()
+        && request.resource.data.storagePath.matches('roteiros/' + request.auth.uid + '/[^/]+');
+      allow update: if canAuthor() && ownsExisting() && ownsIncoming()
+        && request.resource.data.storagePath == resource.data.storagePath;
+    }
+
     // Pesquisa institucional: link público, sem login (D6). Só cria, nunca sobrescreve; só
     // admin lê os resultados agregados.
     match /surveys/{id} {

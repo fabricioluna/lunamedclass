@@ -2476,6 +2476,37 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     Teste em OSCE) e a troca de período como aluno; cadastrar estações `rpg`/`ai` para a área
     Teste ter o que oferecer.
 
+  🛠️ **Fase 2 implementada em 2026-12-05** (branch `feat/vip-fase2-roteiros`, **não publicada**):
+  - Telas `/roteiros` ("Meus roteiros" + "Meu banco de fotos") e `/roteiros/:roteiroId`
+    (seções, itens com resposta/pergunta/3 dicas com tipo, fotos e marcações), com
+    `ProtectedRoute` + `VipOnly`; botão "🦴 MEUS ROTEIROS" no Header só para VIP/admin.
+    Salvamento automático por seção (~1 s), gravação imediata ao sair da tela e aviso ao
+    fechar a aba com algo pendente; alerta se a seção passar de 900 KB.
+  - Editor de marcações (`features/roteiros/MarkEditor.tsx`, + teste): seta, reta, curva
+    (nasce reta, dobra pela alça amarela), círculo, pintura translúcida, tracejado, cores,
+    espessura, selecionar/ajustar pontos, desfazer (Ctrl+Z), apagar (Delete). Marcas em
+    `utils/roteiro.ts` (+ teste): coordenadas 0–1 em lista plana, 4 casas.
+    `components/roteiro/MarkLayer.tsx` desenha em SVG (contorno branco) — reaproveitado na
+    Fase 3. Verificado no navegador (página de teste temporária, removida), computador e
+    celular: as 5 ferramentas desenham e salvam, sem rolagem horizontal. **Achado e
+    corrigido na captura:** alças de ajuste proporcionais à foto sumiam no celular (≈4 px) —
+    agora têm tamanho fixo de tela.
+  - Fotos: compressão no navegador (`utils/imageCompression.ts`: WebP ≤1600 px, ~350 KB,
+    rotação do EXIF), botões "Tirar foto" (`capture="environment"`) e "Enviar do aparelho";
+    mesma foto (SHA-256) não duplica; leitura por `getBlob` (respeita a regra), não por link.
+    Apagar foto do banco é bloqueado se algum item ainda a usa.
+  - Dados: `roteiros/{id}` + `roteiros/{id}/secoes/{id}` + `roteiroImagens/{id}`; Storage em
+    `roteiros/{uid}/`. Regras: só VIP ativo/admin cria/edita; dono lê/apaga o seu mesmo com
+    VIP vencido; lista sem filtro por dono é recusada.
+  - **`storage.rules` entra no repositório pela primeira vez** (antes só no console), com
+    `npm run test:storage-rules` (Firestore + Storage no emulador, 21 testes, incluindo os
+    caminhos antigos `lab_images/`, `lab_models/`, `materials/`).
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 463 ✅, `test:rules` ✅ (+21),
+    `test:storage-rules` ✅, `build` ✅.
+  - **Falta (usuário):** comparar `storage.rules` com as regras atuais do console do Storage
+    (publicar substitui tudo) → publicar Storage e Firestore → merge. Testar com conta VIP no
+    celular (câmera real) e no computador.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
   detalhes lá); no ar em 2026-12-05 (merge `52b77c7`).* Ajusta o 6.20.

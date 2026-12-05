@@ -19,6 +19,8 @@ const DynamicOsceView = lazy(() => import('../features/osce/DynamicOsceView'));
 const OsceSetupView = lazy(() => import('../features/osce/OsceSetupView'));
 const OsceAIView = lazy(() => import('../features/osce/OsceAIView'));
 const AiAccessGate = lazy(() => import('../features/osce/AiAccessGate'));
+const RoteirosHomeView = lazy(() => import('../features/roteiros/RoteirosHomeView'));
+const RoteiroEditorView = lazy(() => import('../features/roteiros/RoteiroEditorView'));
 const GuidedRpgView = lazy(() => import('../features/osce/GuidedRpgView'));
 const OsceModeSelectionView = lazy(() => import('../features/osce/OsceModeSelectionView'));
 const CalculatorsView = lazy(() => import('../views/CalculatorsView'));
@@ -651,6 +653,8 @@ const AppRoutes: React.FC = () => {
             <Route path="/admin" element={<ProtectedRoute><AdminView onBack={() => window.history.back()} /></ProtectedRoute>} />
 
             {/* ROTA DO DASHBOARD DO ALUNO */}
+            <Route path="/roteiros" element={<ProtectedRoute><RoteirosHomeView /></ProtectedRoute>} />
+            <Route path="/roteiros/:roteiroId" element={<ProtectedRoute><RoteiroEditorView /></ProtectedRoute>} />
             <Route path="/dashboard" element={<ProtectedRoute><StudentDashboardView onBack={() => window.history.back()} /></ProtectedRoute>} />
 
             <Route path="/survey" element={

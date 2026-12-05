@@ -21,7 +21,7 @@
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, getDocs, writeBatch, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, getDocs, writeBatch, serverTimestamp, query, where } from 'firebase/firestore';
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 
@@ -477,6 +477,85 @@ await check('Sessão de Teste NÃO pode ser reescrita (ex.: renovar a hora)', as
 });
 await check('Vaga NÃO pode ser apagada para liberar o limite', async () => {
   await assertFails(deleteDoc(doc(asAnon, 'trialSlots', `${trialDayNow()}_1`)));
+});
+
+// === ROTEIROS DE ANATOMIA DO ALUNO (item 6.26, Fase 2) — só VIP cria/edita, dono lê o seu ===
+// STUDENT_A é VIP válido (semeado acima); STUDENT_C não é VIP; STUDENT_E é VIP vencido.
+const STUDENT_E = 'student_e_uid';
+const asStudentE = testEnv.authenticatedContext(STUDENT_E).firestore();
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await setDoc(doc(db, 'vip', STUDENT_E), { validUntil: new Date(Date.now() - 86_400_000) });
+  await setDoc(doc(db, 'roteiros', 'rot_e'), { ownerId: STUDENT_E, title: 'Antigo', sections: [] });
+});
+const roteiro = (ownerId) => ({ ownerId, title: 'Membro inferior', hintTypes: ['Origem', 'Inserção', 'Ação'], sections: [] });
+const secao = (ownerId) => ({ ownerId, title: 'Pelve', order: 0, items: [] });
+const imagem = (ownerId, path = `roteiros/${ownerId}/foto1.webp`) => ({
+  ownerId, storagePath: path, width: 1600, height: 1200, sizeBytes: 300000, hash: 'abc', label: 'Pelve', createdAt: 0,
+});
+
+await check('VIP cria o próprio roteiro', async () => {
+  await assertSucceeds(setDoc(doc(asStudentA, 'roteiros', 'rot_a'), roteiro(STUDENT_A)));
+});
+await check('VIP cria seção no próprio roteiro', async () => {
+  await assertSucceeds(setDoc(doc(asStudentA, 'roteiros', 'rot_a', 'secoes', 'pelve'), secao(STUDENT_A)));
+});
+await check('VIP edita a própria seção', async () => {
+  await assertSucceeds(setDoc(doc(asStudentA, 'roteiros', 'rot_a', 'secoes', 'pelve'), { ...secao(STUDENT_A), title: 'Pelve e quadril' }));
+});
+await check('VIP lista os próprios roteiros (query filtrada por dono)', async () => {
+  await assertSucceeds(getDocs(query(collection(asStudentA, 'roteiros'), where('ownerId', '==', STUDENT_A))));
+});
+await check('Lista de roteiros SEM filtro por dono é recusada', async () => {
+  await assertFails(getDocs(collection(asStudentA, 'roteiros')));
+});
+await check('Aluno comum NÃO cria roteiro', async () => {
+  await assertFails(setDoc(doc(asStudentC, 'roteiros', 'rot_c'), roteiro(STUDENT_C)));
+});
+await check('VIP NÃO cria roteiro em nome de outro', async () => {
+  await assertFails(setDoc(doc(asStudentA, 'roteiros', 'rot_falso'), roteiro(STUDENT_C)));
+});
+await check('Outro aluno NÃO lê roteiro alheio', async () => {
+  await assertFails(getDoc(doc(asStudentB, 'roteiros', 'rot_a')));
+});
+await check('Outro aluno NÃO lê seção alheia', async () => {
+  await assertFails(getDoc(doc(asStudentB, 'roteiros', 'rot_a', 'secoes', 'pelve')));
+});
+await check('Visitante anônimo NÃO lê roteiro', async () => {
+  await assertFails(getDoc(doc(asAnon, 'roteiros', 'rot_a')));
+});
+await check('VIP NÃO "toma" o roteiro de outro trocando o dono', async () => {
+  await assertFails(setDoc(doc(asStudentA, 'roteiros', 'rot_e'), roteiro(STUDENT_A)));
+});
+await check('VIP vencido ainda LÊ o próprio roteiro', async () => {
+  await assertSucceeds(getDoc(doc(asStudentE, 'roteiros', 'rot_e')));
+});
+await check('VIP vencido NÃO edita o roteiro', async () => {
+  await assertFails(setDoc(doc(asStudentE, 'roteiros', 'rot_e'), { ...roteiro(STUDENT_E), title: 'Novo' }));
+});
+await check('VIP vencido apaga o próprio roteiro', async () => {
+  await assertSucceeds(deleteDoc(doc(asStudentE, 'roteiros', 'rot_e')));
+});
+await check('VIP registra imagem na própria pasta do Storage', async () => {
+  await assertSucceeds(setDoc(doc(asStudentA, 'roteiroImagens', 'img_a'), imagem(STUDENT_A)));
+});
+await check('VIP NÃO registra imagem apontando para a pasta de outro', async () => {
+  await assertFails(setDoc(doc(asStudentA, 'roteiroImagens', 'img_x'), imagem(STUDENT_A, `roteiros/${STUDENT_B}/foto.webp`)));
+});
+await check('VIP renomeia a própria imagem sem trocar o arquivo', async () => {
+  await assertSucceeds(updateDoc(doc(asStudentA, 'roteiroImagens', 'img_a'), { label: 'Quadril' }));
+});
+await check('VIP NÃO troca o arquivo de uma imagem registrada', async () => {
+  await assertFails(updateDoc(doc(asStudentA, 'roteiroImagens', 'img_a'), { storagePath: `roteiros/${STUDENT_A}/outra.webp` }));
+});
+await check('VIP lista o próprio banco de imagens (query filtrada)', async () => {
+  await assertSucceeds(getDocs(query(collection(asStudentA, 'roteiroImagens'), where('ownerId', '==', STUDENT_A))));
+});
+await check('Outro aluno NÃO lê imagem alheia', async () => {
+  await assertFails(getDoc(doc(asStudentB, 'roteiroImagens', 'img_a')));
+});
+await check('Admin cria roteiro (para montar modelos e testar)', async () => {
+  await assertSucceeds(setDoc(doc(asAdmin, 'roteiros', 'rot_admin'), roteiro(ADMIN_UID)));
 });
 
 await testEnv.cleanup();

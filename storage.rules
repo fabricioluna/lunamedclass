@@ -1,0 +1,55 @@
+rules_version = '2';
+
+// Regras do Firebase Storage. Até o item 6.26 (Fase 2) elas existiam só no console; este arquivo
+// passa a ser a fonte. ⚠️ Antes de publicar, comparar com o que está no console: publicar
+// SUBSTITUI tudo. Testes: npm run test:storage-rules (emulador).
+//
+// Leitura pelo link de download (getDownloadURL, com token) não passa por estas regras — é como
+// o Lab e os materiais exibem arquivos hoje. As fotos dos roteiros VIP NÃO usam esse link: o app
+// baixa pelo SDK (getBlob), que respeita a regra de leitura abaixo.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && request.auth.token.get('admin', false) == true;
+    }
+
+    // Mesmo critério do Firestore (vip/{uid}, só o admin grava). Leitura entre serviços.
+    function isVipActive() {
+      return isSignedIn()
+        && firestore.exists(/databases/(default)/documents/vip/$(request.auth.uid))
+        && firestore.get(/databases/(default)/documents/vip/$(request.auth.uid)).data.validUntil > request.time;
+    }
+
+    // Lâminas do Lab e peças 3D: só o admin publica.
+    match /lab_images/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+    match /lab_models/{allPaths=**} {
+      allow read: if isSignedIn();
+      allow write: if isAdmin();
+    }
+
+    // Materiais: alunos logados contribuem (mesma política de materials/ no Firestore).
+    match /materials/{allPaths=**} {
+      allow read, create: if isSignedIn();
+      allow update, delete: if isAdmin();
+    }
+
+    // Fotos dos roteiros VIP (item 6.26): o dono sobe na própria pasta, já comprimida no
+    // navegador (WebP/JPEG, menos de 1,5 MB). Ver: basta ser VIP (decisão do usuário).
+    match /roteiros/{uid}/{fileName} {
+      allow read: if isAdmin() || isVipActive();
+      allow create: if isSignedIn() && request.auth.uid == uid
+        && (isVipActive() || isAdmin())
+        && request.resource.size < 1.5 * 1024 * 1024
+        && request.resource.contentType.matches('image/(webp|jpeg|png)');
+      allow delete: if isSignedIn() && request.auth.uid == uid;
+    }
+  }
+}
