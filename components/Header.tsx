@@ -38,7 +38,8 @@ const Header: React.FC = () => {
   const currentPeriodName = periods.find(p => p.id === userProfile?.periodId)?.name || 'Sem Período';
   // Item 6.27: no máximo 2 trocas por semestre. A trava de verdade é a Security Rule.
   const changesLeft = remainingPeriodChanges(userProfile?.periodChanges, new Date());
-  const limitReached = changesLeft === 0;
+  // Admin não tem limite (a regra deixa o admin gravar qualquer perfil).
+  const limitReached = userProfile?.role !== 'admin' && changesLeft === 0;
 
   const closePeriodModal = () => {
     setShowPeriodModal(false);
