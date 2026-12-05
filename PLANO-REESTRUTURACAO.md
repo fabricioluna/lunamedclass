@@ -2411,14 +2411,37 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   duplicar, banco público, modelos do admin; (5) importar PDF + divisão (IA); (6) pergunta e
   dicas por IA, direcionamento, cache e cota.
 
+  **Fase 1 detalhada (aprovada em 2026-12-05, junto com o 6.27):**
+  - `vip/{uid}` (`validoAte`, `concedidoPor`, `concedidoEm`): admin lê/grava, aluno só lê o
+    próprio. `utils/vip.ts` (`isVipActive`, com teste) + `services/vipService.ts`.
+  - Admin → **Usuários** (`AdminUserAccess`, sem aba nova): selo "VIP até …", Conceder (30 dias /
+    6 meses / até uma data), Revogar, filtro "só VIPs".
+  - **RPG com IA** e **Paciente Virtual**: só VIP. Aluno logado não VIP e **visitante sem login**
+    veem "Exclusivo VIP" + link para o caso de Teste do modo. Estático e RPG Guiado sem mudança.
+  - **Área Teste:** admin marca 1 estação por modo com IA como `trial` (Admin → OSCE). **Um uso =
+    um caso iniciado.** Ao iniciar, grava `trialSessions/{idAleatório}` + soma 1 em
+    `trialUsage/{AAAA-MM-DD}`; a regra aceita **sem login**, só +1 e no máximo 10 por dia. Risco
+    aceito: alguém pode esgotar os 10 do dia de propósito; o custo continua limitado.
+    **Não** usar login anônimo do Firebase: as regras com `isSignedIn()` liberariam leitura de
+    questões/Labs para visitantes anônimos.
+  - `/api/chat`: `aiService.ts` envia o ID token (ou o id da sessão de Teste). O servidor só chama
+    o Gemini para **VIP ativo** (lê `vip/{uid}` via REST com o próprio token do aluno — sem
+    credencial de serviço no Vercel) ou **sessão de Teste válida** (existe, estação `trial`,
+    menos de 1 h). Senão, 401/403 com mensagem em português. Limite por IP continua.
+  - Testes: regras no emulador (aluno não se concede VIP; VIP vencido não passa; contador não
+    passa de 10 nem volta; troca de período limitada) + teste do servidor (sem token 401, comum
+    sem sessão 403, VIP passa) + `typecheck`/`lint`/`test`/`test:rules`/`build` + teste manual
+    **como visitante deslogado** (Estático e Guiado continuam abrindo).
+  - Publicação: o usuário publica as regras no console **antes** do merge do código.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01, nada executado.* Ajusta o 6.20.
   - Ao abrir a troca: "Você ainda pode trocar de período X vez(es) neste semestre"; com saldo
     zero: "Limite de trocas atingido neste semestre. Fale com o administrador."
   - Trava na **Security Rule** (o aluno grava o próprio perfil): contador por semestre que só
     sobe de 1 em 1, junto com a troca, e no máximo 2. Admin pode liberar uma troca extra.
-  - Semestre = turma, segundo o usuário. **A confirmar:** as datas de virada do semestre
-    (proposta: janeiro–junho e julho–dezembro).
+  - Semestre = turma, segundo o usuário. Virada do semestre: **janeiro–junho e julho–dezembro**
+    (confirmado em 2026-12-05). Entra junto com a Fase 1 do 6.26 (uma publicação de regras só).
 
 
 ---
