@@ -2468,12 +2468,17 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     21 guiadas, conferido via REST em 2026-12-05). Hoje nenhum simulado com IA está visível; a
     trava fica pronta para quando forem cadastrados, e a área Teste só funciona depois que
     existir ao menos uma estação de cada modo.
-  - **Falta (usuário):** publicar `firestore.rules` no console → testar Admin (conceder VIP a si
-    mesmo não é necessário: admin já passa) → aprovar o merge.
+  - 🚀 **No ar em 2026-12-05** (merge `52b77c7`; regras publicadas pelo usuário). Conferido em
+    produção: `/api/chat` sem login responde 401 "exclusivo para usuários VIP"; `config/aiTrial`
+    legível sem login (regra nova ativa); como visitante deslogado, login, `/simulators`,
+    estação estática e RPG Guiado abrem sem erro de JS.
+  - **Falta (usuário):** testar as telas novas do Admin (VIPs e troca extra em Usuários; casos de
+    Teste em OSCE) e a troca de período como aluno; cadastrar estações `rpg`/`ai` para a área
+    Teste ter o que oferecer.
 
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
-  detalhes lá), aguardando publicação.* Ajusta o 6.20.
+  detalhes lá); no ar em 2026-12-05 (merge `52b77c7`).* Ajusta o 6.20.
   - Ao abrir a troca: "Você ainda pode trocar de período X vez(es) neste semestre"; com saldo
     zero: "Limite de trocas atingido neste semestre. Fale com o administrador."
   - Trava na **Security Rule** (o aluno grava o próprio perfil): contador por semestre que só
