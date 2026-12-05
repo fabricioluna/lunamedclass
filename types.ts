@@ -1,3 +1,4 @@
+import type { Mark as RoteiroMark } from './utils/roteiro';
 export type ViewState = 'period-selection' | 'home' | 'discipline' | 'quiz-setup' | 'quiz' | 'admin' | 'summaries-list' | 'scripts-list' | 'osce-setup' | 'osce-quiz' | 'osce-ai-setup' | 'osce-ai-quiz' | 'osce-mode-selection' | 'calculators' | 'career-quiz' | 'references-view' | 'share-material' | 'lab-list' | 'lab-quiz' | 'survey' | 'survey-report' | 'medical-events';
 
 /**
@@ -365,12 +366,22 @@ export interface LabQuestion {
   id: string;
   imageUrl?: string;
   model3d?: LabModel3D;
+  // Só em memória: card gerado de um roteiro VIP (item 6.26, Fase 3) — foto lida pelo SDK do
+  // Storage com as marcações desenhadas por cima. Nunca é gravado em labSimulations.
+  roteiroImage?: RoteiroCardImage;
   imageName?: string;
   question: string;
   answer: string;
   aiIdentification?: string; 
   aiLocation?: string;       
   aiFunctions?: string;      
+}
+
+export interface RoteiroCardImage {
+  storagePath: string;
+  width: number;
+  height: number;
+  marks: RoteiroMark[];
 }
 
 export interface LabSimulation {

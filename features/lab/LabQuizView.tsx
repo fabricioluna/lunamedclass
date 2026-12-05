@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, lazy, Suspense } from 'react';
-import { LabSimulation, LabQuestion, LabModel3D, QuizDetail } from '../../types';
+import { LabSimulation, LabQuestion, LabModel3D, QuizDetail, RoteiroCardImage } from '../../types';
 import {
   ChevronLeft, Eye, Shuffle, ListOrdered, SlidersHorizontal,
   Image as ImageIcon, Lightbulb, Search, Target, Brain, PartyPopper, Info, RotateCcw, Flame, AlertTriangle, PauseCircle,
@@ -17,6 +17,8 @@ import {
 } from '../../services/flashcardsService';
 import { questionMarkers } from '../../utils/anatomyMarkers';
 import { parseLabHint, isEmptyLabHint } from '../../utils/labHints';
+import PhotoWithMarks from '../../components/roteiro/PhotoWithMarks';
+import { useRoteiroImageUrl } from '../roteiros/useRoteiroImageUrl';
 
 // three.js é pesado: só baixa quando o Lab tem peça 3D, não em todo Lab de lâminas.
 const AnatomyViewer = lazy(() => import('../../components/anatomy3d/AnatomyViewer'));
@@ -78,9 +80,29 @@ const Model3DMedia: React.FC<{ model: LabModel3D; displayName: string }> = ({ mo
   );
 };
 
+// Card de roteiro VIP (item 6.26, Fase 3): foto pelo SDK do Storage + marcações em SVG por cima.
+// A caixa interna tem a proporção da foto para a marca cair no lugar certo.
+const RoteiroCardMedia: React.FC<{ image: RoteiroCardImage; displayName: string }> = ({ image, displayName }) => {
+  const { url, failed } = useRoteiroImageUrl(image.storagePath);
+  return (
+    <div className="w-full h-72 md:h-[450px] bg-black rounded-[1.5rem] mb-8 overflow-hidden shadow-inner flex items-center justify-center relative">
+      <MediaLabel icon={<ImageIcon size={16} className="text-[#D4A017]" />} text={displayName} />
+      {failed ? (
+        <p className="text-white/60 text-sm font-bold">Não foi possível carregar a foto.</p>
+      ) : !url ? (
+        <div className="w-8 h-8 border-4 border-white/10 border-t-[#D4A017] rounded-full animate-spin" />
+      ) : (
+        <PhotoWithMarks url={url} width={image.width} height={image.height} marks={image.marks} alt={displayName} className="absolute inset-0" />
+      )}
+    </div>
+  );
+};
+
 const QuestionMedia: React.FC<{ q: LabQuestion; displayName: string }> = ({ q, displayName }) => (
   <>
-    {q.model3d ? (
+    {q.roteiroImage ? (
+      <RoteiroCardMedia image={q.roteiroImage} displayName={displayName} />
+    ) : q.model3d ? (
       <>
         <Model3DMedia model={q.model3d} displayName={displayName} />
         <p className="text-center text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-8">

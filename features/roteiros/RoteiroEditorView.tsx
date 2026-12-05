@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, ImagePlus, PenLine, X, ChevronUp, ChevronDown, Check, AlertTriangle, ArrowLeft,
+  Layers, Brain,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -15,9 +16,8 @@ import {
 import VipOnly from './VipOnly';
 import HintTypesPicker from './HintTypesPicker';
 import ImageBankPanel from './ImageBankPanel';
-import RoteiroImage from './RoteiroImage';
 import { useRoteiroImageUrl } from './useRoteiroImageUrl';
-import MarkLayer from '../../components/roteiro/MarkLayer';
+import PhotoWithMarks from '../../components/roteiro/PhotoWithMarks';
 import MarkEditor from './MarkEditor';
 
 // /roteiros/:roteiroId — montar o roteiro (item 6.26, Fase 2). Salva sozinho: cada seção é um
@@ -41,6 +41,13 @@ const MarkEditorForImage: React.FC<{
   return (
     <MarkEditor imageUrl={url} imageWidth={image.width} imageHeight={image.height} initialMarks={marks} title={title} onSave={onSave} onClose={onClose} />
   );
+};
+
+// Miniatura sem distorcer: foto em pé fica em pé, com as marcações no lugar.
+const RoteiroThumb: React.FC<{ image: RoteiroImageRecord; marks: Mark[] }> = ({ image, marks }) => {
+  const { url } = useRoteiroImageUrl(image.storagePath);
+  if (!url) return <div className="absolute inset-0 animate-pulse bg-white/10" />;
+  return <PhotoWithMarks url={url} width={image.width} height={image.height} marks={marks} className="absolute inset-0" />;
 };
 
 const RoteiroEditor: React.FC = () => {
@@ -114,6 +121,33 @@ const RoteiroEditor: React.FC = () => {
       }
     }, SAVE_DELAY_MS));
   }, []);
+
+  // Grava agora o que ainda esperava o atraso (antes de abrir o estudo, que relê do banco).
+  const flushPending = async () => {
+    const tasks = [...pendingTasks.current.values()];
+    timers.current.forEach((t) => clearTimeout(t));
+    timers.current.clear();
+    pendingTasks.current.clear();
+    if (tasks.length === 0) return;
+    setSaveState('saving');
+    try {
+      await Promise.all(tasks.map((task) => task()));
+      setSaveState('saved');
+    } catch (err) {
+      console.error('Erro ao salvar roteiro:', err);
+      setSaveState('error');
+      throw err;
+    }
+  };
+
+  const openStudy = async (query: string) => {
+    try {
+      await flushPending();
+      navigate(`/roteiros/${roteiroId}/estudar?${query}`);
+    } catch {
+      alert('Não foi possível salvar as últimas alterações. Confira a conexão e tente de novo.');
+    }
+  };
 
   const updateRoteiro = (patch: Partial<Roteiro>) => {
     if (!roteiro) return;
@@ -198,6 +232,21 @@ const RoteiroEditor: React.FC = () => {
         <span className={`flex items-center gap-1 text-[10px] font-black uppercase tracking-widest shrink-0 ${saveState === 'error' ? 'text-red-600' : 'text-gray-400'}`}>
           {saveLabel[saveState]}
         </span>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={() => openStudy(`modo=camadas${activeId ? `&secao=${activeId}` : ''}`)}
+          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-[#003366] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[#D4A017] hover:text-[#003366]"
+        >
+          <Layers size={16} /> Estudar por camadas
+        </button>
+        <button
+          onClick={() => openStudy(`modo=flashcards&secao=${activeId ?? 'todas'}`)}
+          className="flex items-center gap-2 px-5 py-3 rounded-xl bg-[#D4A017] text-[#003366] text-[10px] font-black uppercase tracking-widest hover:bg-[#003366] hover:text-white"
+        >
+          <Brain size={16} /> Flashcards
+        </button>
       </div>
 
       <details className="bg-white rounded-2xl border p-4">
@@ -335,10 +384,7 @@ const RoteiroEditor: React.FC = () => {
                     <div key={`${ref.imageId}-${imageIndex}`} className="w-40 rounded-xl border overflow-hidden bg-black">
                       <div className="relative aspect-[4/3]">
                         {record ? (
-                          <>
-                            <RoteiroImage storagePath={record.storagePath} className="absolute inset-0 w-full h-full object-fill" />
-                            <MarkLayer marks={ref.marks} width={record.width} height={record.height} />
-                          </>
+                          <RoteiroThumb image={record} marks={ref.marks} />
                         ) : (
                           <p className="absolute inset-0 flex items-center justify-center text-[10px] text-white/60 font-bold p-2 text-center">Foto removida do banco</p>
                         )}

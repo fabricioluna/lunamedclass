@@ -2507,6 +2507,24 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     (publicar substitui tudo) → publicar Storage e Firestore → merge. Testar com conta VIP no
     celular (câmera real) e no computador.
 
+  🛠️ **Fase 3 implementada em 2026-12-05** (branch `feat/vip-fase3-estudo`, em cima da Fase 2,
+  **não publicada**):
+  - `/roteiros/:roteiroId/estudar` com dois modos, abertos pelos botões "Estudar por camadas" e
+    "Flashcards" do editor (que gravam o que estiver pendente antes de abrir).
+  - **Camadas:** por seção; cada foto mostra as marcações de todos os itens que a usam, uma cor
+    por item, com liga/desliga, "só esta", ligar/desligar todas e "esconder nomes" (autoteste).
+  - **Flashcards:** a seção (ou o roteiro inteiro) vira um `LabSimulation` em memória
+    (`utils/roteiroStudy.ts`, + teste) e roda no player do Lab — mesma repetição espaçada,
+    progresso em `users/{uid}/flashcardProgress/roteiro_{id}_{seção|todas}` (regra já existente).
+    Cada foto de cada item é um card; nome da foto neutro ("Foto N"); item sem foto fica de fora.
+    `LabQuestion.roteiroImage` só existe em memória (nunca gravado em `labSimulations`).
+  - `components/roteiro/PhotoWithMarks.tsx`: encaixa a foto na caixa **sem distorcer**
+    (unidades de container `cqw/cqh`). **Achado e corrigido antes de publicar:** a primeira
+    versão (e as miniaturas da Fase 2, em 4:3 fixo) esticava foto em pé e tirava as marcas do
+    lugar. Conferido no navegador: foto deitada e em pé, caixa larga e miniatura, computador e
+    celular — proporção exata e seta acertando o ponto.
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 470 ✅, `build` ✅. Sem regra nova.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
   detalhes lá); no ar em 2026-12-05 (merge `52b77c7`).* Ajusta o 6.20.
