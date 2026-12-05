@@ -18,10 +18,46 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    // Semestre letivo de request.time (UTC): 1º = janeiro–junho, 2º = julho–dezembro. Mesma conta
+    // de utils/academicTerm.ts (termIdFor).
+    function currentTerm() {
+      return string(request.time.year()) + '-' + (request.time.month() <= 6 ? '1' : '2');
+    }
+
+    // Troca de período pelo aluno (item 6.27): no máximo 2 por semestre. O contador
+    // periodChanges só pode subir de 1 em 1, junto com a troca, no semestre atual.
+    function periodChangeCounted() {
+      let next = request.resource.data.periodChanges;
+      let old = resource.data.get('periodChanges', {'term': '', 'count': 0});
+      let used = old.term == currentTerm() ? old.count : 0;
+      return next.keys().hasOnly(['term', 'count'])
+        && next.term == currentTerm()
+        && next.count == used + 1
+        && next.count <= 2;
+    }
+
+    function ownerProfileUpdateOk() {
+      let changed = request.resource.data.diff(resource.data).affectedKeys();
+      // extraPeriodIds (acesso a outros períodos) é decisão do admin — sem esta trava o aluno
+      // furava o limite de trocas gravando o campo no próprio perfil.
+      return !changed.hasAny(['extraPeriodIds'])
+        && (
+          !changed.hasAny(['periodId', 'periodChanges'])
+          // Primeira escolha de período (cadastro sem período ainda) não conta como troca.
+          || (resource.data.get('periodId', '') == '' && !changed.hasAny(['periodChanges']))
+          || (changed.hasAll(['periodId', 'periodChanges']) && periodChangeCounted())
+        );
+    }
+
     // Perfil do usuário. Cada aluno só lê/escreve o próprio nó; admin lê/escreve qualquer um
-    // (aprovação de período, correção de cadastro).
+    // (aprovação de período, correção de cadastro, liberar troca extra). O aluno não apaga o
+    // próprio perfil: recriar do zero zeraria o contador de trocas.
     match /users/{uid} {
-      allow read, write: if isOwner(uid) || isAdmin();
+      allow read: if isOwner(uid) || isAdmin();
+      allow create: if isAdmin()
+        || (isOwner(uid) && !request.resource.data.keys().hasAny(['extraPeriodIds', 'periodChanges']));
+      allow update: if isAdmin() || (isOwner(uid) && ownerProfileUpdateOk());
+      allow delete: if isAdmin();
 
       // Progresso de flashcards (repetição espaçada, Etapa 6 item 6.3) — dado de estudo
       // pessoal, sem valor para o admin. Regras NÃO são recursivas: mesmo com o match acima
@@ -144,6 +180,58 @@ service cloud.firestore {
         && request.resource.data.userId == request.auth.uid
         && request.resource.data.status in ['pending', 'self'];
       allow read, update, delete: if isAdmin();
+    }
+
+    // === VIP E ÁREA TESTE DA IA (item 6.26, Fase 1) ===
+
+    // Quem é VIP: só o admin grava (o aluno não se promove — D5). O aluno lê o próprio para a
+    // tela e /api/chat lê com o token do próprio aluno para decidir se chama o Gemini.
+    match /vip/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    // Quais estações com IA são o caso de Teste de cada modo. Público: visitante sem login
+    // precisa saber qual caso pode experimentar. Só ids, nenhum dado de aluno.
+    match /config/aiTrial {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Dia em Brasília (UTC−3), sem zero à esquerda — mesma conta de utils/aiTrial.ts.
+    function trialDay() {
+      let t = request.time - duration.value(3, 'h');
+      return string(t.year()) + '-' + string(t.month()) + '-' + string(t.day());
+    }
+
+    function trialSlotIds() {
+      let d = trialDay();
+      return [d + '_1', d + '_2', d + '_3', d + '_4', d + '_5',
+              d + '_6', d + '_7', d + '_8', d + '_9', d + '_10'];
+    }
+
+    // 10 casos de Teste por dia, somando todo mundo. Cada caso ocupa uma vaga com id fixo do
+    // dia; vaga nunca é sobrescrita (sem update), então a 11ª não existe. Criada junto com a
+    // sessão, no mesmo batch, e as duas apontam uma para a outra. Sem login, por decisão do
+    // usuário: risco aceito de alguém esgotar as 10 do dia de propósito — o custo segue limitado.
+    match /trialSlots/{slotId} {
+      allow read: if true;
+      allow create: if slotId in trialSlotIds()
+        && request.resource.data.keys().hasOnly(['day', 'sessionId'])
+        && request.resource.data.day == trialDay()
+        && getAfter(/databases/$(database)/documents/trialSessions/$(request.resource.data.sessionId)).data.slot == slotId;
+    }
+
+    // Sessão de Teste: /api/chat aceita mensagens dela por 1 hora (createdAt é a hora do
+    // servidor). Id aleatório; leitura pública para o servidor conferir sem credencial.
+    match /trialSessions/{sessionId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(['stationId', 'slot', 'createdAt'])
+        && request.resource.data.keys().hasAll(['stationId', 'slot', 'createdAt'])
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.slot in trialSlotIds()
+        && getAfter(/databases/$(database)/documents/trialSlots/$(request.resource.data.slot)).data.sessionId == sessionId
+        && request.resource.data.stationId in get(/databases/$(database)/documents/config/aiTrial).data.stationIds;
     }
 
     // Pesquisa institucional: link público, sem login (D6). Só cria, nunca sobrescreve; só

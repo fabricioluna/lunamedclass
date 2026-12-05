@@ -3,6 +3,8 @@ import { SimulationInfo, OsceStation, AcademicUnit } from '../../types';
 import { Milestone, Layers } from 'lucide-react';
 import { fetchOsceStationsOnce } from '../../services/osceService';
 import { stationModeMatchesType } from '../simulators/simulatorTypesConfig';
+import { fetchAiTrialConfig } from '../../services/aiTrialService';
+import { isAiMode } from '../../utils/aiTrial';
 
 interface OsceSetupViewProps {
   discipline: SimulationInfo;
@@ -25,6 +27,12 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
   // === NOVO: BUSCA SOB DEMANDA (ON-DEMAND FETCHING) ===
   const [localStations, setLocalStations] = useState<OsceStation[]>([]);
   const [isFetching, setIsFetching] = useState(true);
+  // Item 6.26: casos com IA são VIP; o caso de Teste de cada modo ganha selo próprio.
+  const [trialStationIds, setTrialStationIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    fetchAiTrialConfig().then((config) => setTrialStationIds(config.stationIds));
+  }, []);
 
   const isUC = discipline.category === 'UC';
 
@@ -260,6 +268,18 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
                             </span>
                           )}
                           
+                          {isAiMode(station.mode) && (
+                            trialStationIds.includes(station.firebaseId ?? station.id) ? (
+                              <span className="bg-emerald-100 text-emerald-700 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-emerald-200">
+                                🧪 Teste grátis
+                              </span>
+                            ) : (
+                              <span className="bg-amber-100 text-amber-800 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-amber-200">
+                                👑 VIP
+                              </span>
+                            )
+                          )}
+
                           {/* TAG DE UNIDADE PARA CONFERÊNCIA FINAL */}
                           {!isUC && (
                             <span className="bg-blue-50 text-[#003366] text-[8px] font-black uppercase px-2 py-0.5 rounded border border-blue-100">

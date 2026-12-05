@@ -4,6 +4,40 @@
  */
 
 import { AIChatResponse, PhaseRules, PhaseTransition } from '../types';
+import { auth } from '../firebase';
+
+// ============================================================================
+// ACESSO (item 6.26): /api/chat só atende VIP/admin (ID token) ou sessão da área Teste.
+// ============================================================================
+let activeTrialSessionId: string | null = null;
+
+// Definido por AiAccessGate ao abrir um caso de Teste; null ao sair.
+export const setAiTrialSession = (sessionId: string | null) => {
+  activeTrialSessionId = sessionId;
+};
+
+export class AiAccessError extends Error {}
+
+const aiHeaders = async (): Promise<Record<string, string>> => {
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  const user = auth.currentUser;
+  if (user) {
+    try {
+      headers.Authorization = `Bearer ${await user.getIdToken()}`;
+    } catch (error) {
+      console.warn('[Luna Engine] Não foi possível obter o token de login:', error);
+    }
+  }
+  if (activeTrialSessionId) headers['X-Trial-Session'] = activeTrialSessionId;
+  return headers;
+};
+
+const accessErrorFrom = async (response: Response): Promise<AiAccessError> => {
+  const body = (await response.json().catch(() => null)) as { error?: string } | null;
+  return new AiAccessError(body?.error || 'Este simulado com IA é exclusivo para usuários VIP.');
+};
+
+const isAccessStatus = (status: number) => status === 401 || status === 403;
 
 export interface SosOption {
   id: string;
@@ -32,6 +66,7 @@ const fetchWithRetry = async (url: string, options: RequestInit, retries = 2, ti
       const response = await fetch(url, { ...options, signal: controller.signal });
       clearTimeout(timeoutId);
 
+      if (isAccessStatus(response.status)) throw await accessErrorFrom(response);
       if (!response.ok) {
         throw new Error(`HTTP Error: ${response.status}`);
       }
@@ -39,7 +74,7 @@ const fetchWithRetry = async (url: string, options: RequestInit, retries = 2, ti
       return await response.json();
     } catch (error) {
       clearTimeout(timeoutId);
-      if (i === retries) throw error;
+      if (error instanceof AiAccessError || i === retries) throw error;
       console.warn(`[Luna Engine] Instabilidade detectada. Tentativa ${i + 1} falhou. Retentando em 1.5s...`);
       await new Promise(res => setTimeout(res, 1500)); 
     }
@@ -53,12 +88,13 @@ export const getAIResponse = async (prompt: string, context: string = "", isFina
   try {
     const data = await fetchWithRetry('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await aiHeaders(),
       body: JSON.stringify({ prompt, context, isFinalEvaluation }),
     }, 2, 20000);
 
     return data?.response || data?.text || "Sem resposta da engine."; 
   } catch (error) {
+    if (error instanceof AiAccessError) return `🔒 ${error.message}`;
     console.error("[Luna Engine] Erro Crítico de Conexão:", error);
     return "⚠️ [SISTEMA] Doutor(a), a conexão com o prontuário eletrônico está instável. Por favor, reavalie os dados e tente enviar novamente em alguns segundos.";
   }
@@ -71,11 +107,12 @@ export const fetchAdvancedAI = async (prompt: string, context: string, phaseRule
   try {
     const data = await fetchWithRetry('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await aiHeaders(),
       body: JSON.stringify({ prompt, context, mode: 'rpg', phaseRules }),
     }, 2, 25000); 
     return data; 
   } catch (error) {
+    if (error instanceof AiAccessError) return { text: `🔒 ${error.message}`, vitalsUpdate: null, newPhaseId: null };
     console.warn("[Luna Engine] Fallback Imersivo ativado no RPG:", error);
     return { 
       text: "⚠️ [BIP DO MONITOR] Doutor(a), perdemos temporariamente o sinal com a central de monitorização. O paciente segue sob nossos cuidados locais. Por favor, repita sua última conduta para validarmos no sistema.", 
@@ -97,10 +134,15 @@ export const fetchAdvancedAIWithStream = async (
   try {
     const response = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: await aiHeaders(),
       body: JSON.stringify({ prompt, context, mode: 'rpg', phaseRules }),
     });
 
+    if (isAccessStatus(response.status)) {
+      const accessError = await accessErrorFrom(response);
+      onToken(`🔒 ${accessError.message}`);
+      return { text: `🔒 ${accessError.message}`, vitalsUpdate: null, newPhaseId: null };
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     
     if (!response.body) {

@@ -2411,14 +2411,75 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   duplicar, banco público, modelos do admin; (5) importar PDF + divisão (IA); (6) pergunta e
   dicas por IA, direcionamento, cache e cota.
 
+  **Fase 1 detalhada (aprovada em 2026-12-05, junto com o 6.27):**
+  - `vip/{uid}` (`validoAte`, `concedidoPor`, `concedidoEm`): admin lê/grava, aluno só lê o
+    próprio. `utils/vip.ts` (`isVipActive`, com teste) + `services/vipService.ts`.
+  - Admin → **Usuários** (`AdminUserAccess`, sem aba nova): selo "VIP até …", Conceder (30 dias /
+    6 meses / até uma data), Revogar, filtro "só VIPs".
+  - **RPG com IA** e **Paciente Virtual**: só VIP. Aluno logado não VIP e **visitante sem login**
+    veem "Exclusivo VIP" + link para o caso de Teste do modo. Estático e RPG Guiado sem mudança.
+  - **Área Teste:** admin marca 1 estação por modo com IA como `trial` (Admin → OSCE). **Um uso =
+    um caso iniciado.** Ao iniciar, grava `trialSessions/{idAleatório}` + soma 1 em
+    `trialUsage/{AAAA-MM-DD}`; a regra aceita **sem login**, só +1 e no máximo 10 por dia. Risco
+    aceito: alguém pode esgotar os 10 do dia de propósito; o custo continua limitado.
+    **Não** usar login anônimo do Firebase: as regras com `isSignedIn()` liberariam leitura de
+    questões/Labs para visitantes anônimos.
+  - `/api/chat`: `aiService.ts` envia o ID token (ou o id da sessão de Teste). O servidor só chama
+    o Gemini para **VIP ativo** (lê `vip/{uid}` via REST com o próprio token do aluno — sem
+    credencial de serviço no Vercel) ou **sessão de Teste válida** (existe, estação `trial`,
+    menos de 1 h). Senão, 401/403 com mensagem em português. Limite por IP continua.
+  - Testes: regras no emulador (aluno não se concede VIP; VIP vencido não passa; contador não
+    passa de 10 nem volta; troca de período limitada) + teste do servidor (sem token 401, comum
+    sem sessão 403, VIP passa) + `typecheck`/`lint`/`test`/`test:rules`/`build` + teste manual
+    **como visitante deslogado** (Estático e Guiado continuam abrindo).
+  - Publicação: o usuário publica as regras no console **antes** do merge do código.
+
+  🛠️ **Fase 1 implementada em 2026-12-05** (branch `feat/vip-fase1`, **não publicada**; junto
+  com o 6.27):
+  - Regras (`firestore.rules`): `users/{uid}` deixou de ser "dono grava tudo" — o aluno não grava
+    `extraPeriodIds` (achado: antes ele mesmo se dava acesso a outros períodos, furando qualquer
+    limite), não apaga o próprio perfil e só troca de período subindo `periodChanges` de 1 em 1
+    (máx. 2 no semestre de `request.time`, UTC); `vip/{uid}`; `config/aiTrial` (público);
+    `trialSlots`/`trialSessions` (vagas `{dia}_{1..10}` com dia de Brasília, criadas em batch e
+    apontando uma para a outra; `createdAt` = hora do servidor). O campo do VIP chama
+    **`validUntil`** (não `validoAte`, convenção de nomes em inglês).
+  - Regra pura com teste: `utils/academicTerm.ts`, `utils/vip.ts`, `utils/aiTrial.ts`.
+  - Serviços: `vipService.ts`, `aiTrialService.ts`; `authService.changeOwnPeriod` grava o contador
+    e `setUserPeriodChanges` (admin) devolve uma troca.
+  - Servidor: `api/_lib/aiAccess.ts` (+ teste) decide admin/VIP/sessão de Teste; `/api/chat`
+    responde 401/403 com mensagem em português (`code: 'ai-access'`) antes de chamar o Gemini.
+    `verifyFirebaseIdToken` passou a devolver `admin: true` quando há o claim. Leitura de
+    `vip/{uid}` e das sessões por REST do Firestore, sem credencial de serviço.
+  - Cliente: `aiService.ts` manda `Authorization` (ID token) e `X-Trial-Session`; 401/403 não é
+    retentado e vira mensagem "🔒 …" no chat. `AuthContext` expõe `isVip`/`vipUntil`.
+    `features/osce/AiAccessGate.tsx` (+ teste) envolve RPG com IA e Paciente Virtual em
+    `OsceExecFlow`: VIP/admin entram; caso de Teste mostra o saldo do dia e ocupa a vaga;
+    demais veem "Exclusivo VIP" com link para o caso de Teste. Selos "👑 VIP" / "🧪 Teste
+    grátis" na lista do OSCE.
+  - Admin: aba **Usuários** ganhou a lista de VIPs (clique abre o usuário), conceder 30 dias /
+    6 meses / até uma data, revogar e "Liberar mais uma troca" de período. Aba **OSCE** ganhou
+    "Casos de Teste da IA" (um por modo, com o saldo do dia).
+  - Header: "Você ainda pode trocar de período X vez(es) neste semestre"; com 0, seletor travado
+    e "Limite de trocas atingido neste semestre. Fale com o administrador."
+  - Verificado: `typecheck` ✅, `lint` 22 (nenhum novo) ✅, `vitest` 443 ✅, `test:rules` ✅ (47
+    novos), `build` ✅; navegador como **visitante deslogado** contra o build local: login,
+    `/simulators`, estação estática e RPG Guiado abrem, sem erro de JS.
+  - ⚠️ **Achado: o banco de produção não tem nenhuma estação `rpg` nem `ai`** (33 estáticas +
+    21 guiadas, conferido via REST em 2026-12-05). Hoje nenhum simulado com IA está visível; a
+    trava fica pronta para quando forem cadastrados, e a área Teste só funciona depois que
+    existir ao menos uma estação de cada modo.
+  - **Falta (usuário):** publicar `firestore.rules` no console → testar Admin (conceder VIP a si
+    mesmo não é necessário: admin já passa) → aprovar o merge.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
-  2026-12-01, nada executado.* Ajusta o 6.20.
+  2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
+  detalhes lá), aguardando publicação.* Ajusta o 6.20.
   - Ao abrir a troca: "Você ainda pode trocar de período X vez(es) neste semestre"; com saldo
     zero: "Limite de trocas atingido neste semestre. Fale com o administrador."
   - Trava na **Security Rule** (o aluno grava o próprio perfil): contador por semestre que só
     sobe de 1 em 1, junto com a troca, e no máximo 2. Admin pode liberar uma troca extra.
-  - Semestre = turma, segundo o usuário. **A confirmar:** as datas de virada do semestre
-    (proposta: janeiro–junho e julho–dezembro).
+  - Semestre = turma, segundo o usuário. Virada do semestre: **janeiro–junho e julho–dezembro**
+    (confirmado em 2026-12-05). Entra junto com a Fase 1 do 6.26 (uma publicação de regras só).
 
 
 ---

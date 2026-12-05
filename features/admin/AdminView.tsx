@@ -20,6 +20,7 @@ import AdminMaterials from './components/AdminMaterials';
 import AdminQuestions from './components/AdminQuestions';
 import AdminLab from './components/AdminLab';
 import AdminOsce from './components/AdminOsce';
+import AdminAiTrial from './components/AdminAiTrial';
 import AdminThemes from './components/AdminThemes';
 import AdminReferences from './components/AdminReferences';
 import AdminDisciplines from './components/AdminDisciplines';
@@ -490,6 +491,8 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
       )}
 
       {activeTab === 'osce' && (
+        <>
+        <AdminAiTrial osceStations={adminOsceStations} />
         <AdminOsce
           periods={periods}
           disciplines={disciplines}
@@ -503,6 +506,7 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
           }}
           onClearOsce={handleClearOsce}
         />
+        </>
       )}
 
       {activeTab === 'themes' && (

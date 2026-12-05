@@ -21,7 +21,7 @@
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, addDoc, collection, deleteDoc, getDocs, writeBatch } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, getDocs, writeBatch, serverTimestamp } from 'firebase/firestore';
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 
@@ -310,6 +310,173 @@ await check('Aluno NÃO cadastra nem altera peça no banco', async () => {
 });
 await check('Visitante anônimo NÃO lê o banco de peças 3D', async () => {
   await assertFails(getDoc(doc(asAnon, 'anatomyModels', 'cranio')));
+});
+
+// === LIMITE DE TROCA DE PERÍODO (item 6.27) — 2 por semestre, contador só sobe junto com a troca ===
+// Mesmas contas de utils/academicTerm.ts e utils/aiTrial.ts (o script é .mjs, sem import de TS).
+const termNow = () => { const d = new Date(); return `${d.getUTCFullYear()}-${d.getUTCMonth() < 6 ? 1 : 2}`; };
+const STUDENT_C = 'student_c_uid';
+const STUDENT_D = 'student_d_uid';
+const asStudentC = testEnv.authenticatedContext(STUDENT_C).firestore();
+const asStudentD = testEnv.authenticatedContext(STUDENT_D).firestore();
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await setDoc(doc(db, 'users', STUDENT_C), { uid: STUDENT_C, role: 'student', periodId: 'p1' });
+  await setDoc(doc(db, 'users', STUDENT_D), { uid: STUDENT_D, role: 'student', periodId: 'p1', periodChanges: { term: '2020-1', count: 2 } });
+});
+const changePeriod = (db, uid, periodId, periodChanges) => {
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'users', uid), periodChanges ? { periodId, periodChanges } : { periodId });
+  batch.set(doc(collection(db, 'periodRequests')), { ...periodEntry(uid, 'self'), requestedPeriodId: periodId });
+  return batch.commit();
+};
+await check('Aluno NÃO troca de período sem registrar o contador', async () => {
+  await assertFails(changePeriod(asStudentC, STUDENT_C, 'p2'));
+});
+await check('Aluno NÃO pula o contador (0 → 2)', async () => {
+  await assertFails(changePeriod(asStudentC, STUDENT_C, 'p2', { term: termNow(), count: 2 }));
+});
+await check('1ª troca do semestre (contador 1) passa', async () => {
+  await assertSucceeds(changePeriod(asStudentC, STUDENT_C, 'p2', { term: termNow(), count: 1 }));
+});
+await check('2ª troca do semestre (contador 2) passa', async () => {
+  await assertSucceeds(changePeriod(asStudentC, STUDENT_C, 'p3', { term: termNow(), count: 2 }));
+});
+await check('3ª troca do semestre é bloqueada', async () => {
+  await assertFails(changePeriod(asStudentC, STUDENT_C, 'p1', { term: termNow(), count: 3 }));
+});
+await check('Aluno NÃO zera o próprio contador', async () => {
+  await assertFails(updateDoc(doc(asStudentC, 'users', STUDENT_C), { periodChanges: { term: termNow(), count: 0 } }));
+});
+await check('Aluno NÃO usa semestre antigo para fugir do limite', async () => {
+  await assertFails(changePeriod(asStudentC, STUDENT_C, 'p1', { term: '2020-1', count: 1 }));
+});
+await check('Aluno NÃO se dá acesso extra a outros períodos', async () => {
+  await assertFails(updateDoc(doc(asStudentC, 'users', STUDENT_C), { extraPeriodIds: ['p1', 'p2'] }));
+});
+await check('Aluno NÃO apaga o próprio perfil (zeraria o contador)', async () => {
+  await assertFails(deleteDoc(doc(asStudentC, 'users', STUDENT_C)));
+});
+await check('Aluno continua atualizando o último login', async () => {
+  await assertSucceeds(updateDoc(doc(asStudentC, 'users', STUDENT_C), { lastLogin: '2026-12-05T00:00:00Z' }));
+});
+await check('Contador de semestre anterior não conta: troca volta a começar em 1', async () => {
+  await assertSucceeds(changePeriod(asStudentD, STUDENT_D, 'p2', { term: termNow(), count: 1 }));
+});
+await check('Admin libera uma troca extra (contador volta para 1)', async () => {
+  await assertSucceeds(updateDoc(doc(asAdmin, 'users', STUDENT_C), { periodChanges: { term: termNow(), count: 1 } }));
+});
+await check('Depois da liberação, o aluno troca mais uma vez', async () => {
+  await assertSucceeds(changePeriod(asStudentC, STUDENT_C, 'p1', { term: termNow(), count: 2 }));
+});
+await check('Aluno novo cria o próprio perfil normalmente', async () => {
+  await assertSucceeds(setDoc(doc(testEnv.authenticatedContext('novo_uid').firestore(), 'users', 'novo_uid'), {
+    uid: 'novo_uid', role: 'student', periodId: 'p1',
+  }));
+});
+await check('Aluno novo NÃO cria o perfil já com acesso extra', async () => {
+  await assertFails(setDoc(doc(testEnv.authenticatedContext('novo2_uid').firestore(), 'users', 'novo2_uid'), {
+    uid: 'novo2_uid', role: 'student', extraPeriodIds: ['p2'],
+  }));
+});
+
+// === VIP (item 6.26, Fase 1) ===
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  await setDoc(doc(ctx.firestore(), 'vip', STUDENT_A), { validUntil: new Date(Date.now() + 86_400_000) });
+});
+await check('Aluno lê o PRÓPRIO status VIP', async () => {
+  await assertSucceeds(getDoc(doc(asStudentA, 'vip', STUDENT_A)));
+});
+await check('Aluno NÃO lê o status VIP de outro', async () => {
+  await assertFails(getDoc(doc(asStudentB, 'vip', STUDENT_A)));
+});
+await check('Aluno NÃO se concede VIP', async () => {
+  await assertFails(setDoc(doc(asStudentB, 'vip', STUDENT_B), { validUntil: new Date(2100, 0, 1) }));
+});
+await check('Aluno VIP NÃO estica a própria validade', async () => {
+  await assertFails(updateDoc(doc(asStudentA, 'vip', STUDENT_A), { validUntil: new Date(2100, 0, 1) }));
+});
+await check('Admin concede VIP', async () => {
+  await assertSucceeds(setDoc(doc(asAdmin, 'vip', STUDENT_B), { validUntil: new Date(2100, 0, 1) }));
+});
+await check('Admin lista os VIPs', async () => {
+  await assertSucceeds(getDocs(collection(asAdmin, 'vip')));
+});
+await check('Visitante anônimo NÃO lê status VIP', async () => {
+  await assertFails(getDoc(doc(asAnon, 'vip', STUDENT_A)));
+});
+
+// === ÁREA TESTE DA IA — 10 casos por dia, sem login ===
+const trialDayNow = () => {
+  const d = new Date(Date.now() - 3 * 3_600_000);
+  return `${d.getUTCFullYear()}-${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+};
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  await setDoc(doc(db, 'config', 'aiTrial'), { stationIds: ['osce_teste'], byMode: { ai: 'osce_teste' } });
+});
+const startTrial = (db, slotId, sessionId, stationId = 'osce_teste', opts = {}) => {
+  const batch = writeBatch(db);
+  if (!opts.skipSession) {
+    batch.set(doc(db, 'trialSessions', sessionId), { stationId, slot: slotId, createdAt: serverTimestamp() });
+  }
+  if (!opts.skipSlot) {
+    batch.set(doc(db, 'trialSlots', slotId), { day: trialDayNow(), sessionId: opts.slotPointsTo ?? sessionId });
+  }
+  return batch.commit();
+};
+await check('Visitante sem login lê qual caso é o de Teste', async () => {
+  await assertSucceeds(getDoc(doc(asAnon, 'config', 'aiTrial')));
+});
+await check('Visitante sem login NÃO marca caso de Teste', async () => {
+  await assertFails(setDoc(doc(asAnon, 'config', 'aiTrial'), { stationIds: ['qualquer'] }));
+});
+await check('Aluno NÃO marca caso de Teste', async () => {
+  await assertFails(setDoc(doc(asStudentA, 'config', 'aiTrial'), { stationIds: ['qualquer'] }));
+});
+await check('Visitante sem login inicia um caso de Teste (vaga 1 do dia)', async () => {
+  await assertSucceeds(startTrial(asAnon, `${trialDayNow()}_1`, 'sessao_1'));
+});
+await check('Vaga já usada NÃO é ocupada de novo', async () => {
+  await assertFails(startTrial(asAnon, `${trialDayNow()}_1`, 'sessao_1b'));
+});
+await check('11ª vaga do dia NÃO existe', async () => {
+  await assertFails(startTrial(asAnon, `${trialDayNow()}_11`, 'sessao_11'));
+});
+await check('Vaga de outro dia NÃO é aceita', async () => {
+  await assertFails(startTrial(asAnon, '2020-1-1_2', 'sessao_velha'));
+});
+await check('Sessão para estação que NÃO é de Teste é bloqueada', async () => {
+  await assertFails(startTrial(asAnon, `${trialDayNow()}_2`, 'sessao_2', 'osce1'));
+});
+await check('Sessão sem ocupar vaga é bloqueada', async () => {
+  await assertFails(startTrial(asAnon, `${trialDayNow()}_2`, 'sessao_2', 'osce_teste', { skipSlot: true }));
+});
+await check('Vaga sem sessão é bloqueada', async () => {
+  await assertFails(startTrial(asAnon, `${trialDayNow()}_2`, 'sessao_2', 'osce_teste', { skipSession: true }));
+});
+await check('Vaga apontando para outra sessão é bloqueada', async () => {
+  await assertFails(startTrial(asAnon, `${trialDayNow()}_2`, 'sessao_2', 'osce_teste', { slotPointsTo: 'sessao_1' }));
+});
+await check('Sessão com hora inventada pelo cliente é bloqueada', async () => {
+  const batch = writeBatch(asAnon);
+  const slot = `${trialDayNow()}_2`;
+  batch.set(doc(asAnon, 'trialSessions', 'sessao_hora'), { stationId: 'osce_teste', slot, createdAt: new Date(2100, 0, 1) });
+  batch.set(doc(asAnon, 'trialSlots', slot), { day: trialDayNow(), sessionId: 'sessao_hora' });
+  await assertFails(batch.commit());
+});
+await check('Aluno logado (não VIP) também inicia caso de Teste', async () => {
+  await assertSucceeds(startTrial(asStudentB, `${trialDayNow()}_2`, 'sessao_2'));
+});
+await check('Vagas do dia e sessões são legíveis sem login (contagem na tela e conferência no servidor)', async () => {
+  await assertSucceeds(getDocs(collection(asAnon, 'trialSlots')));
+  await assertSucceeds(getDoc(doc(asAnon, 'trialSessions', 'sessao_1')));
+});
+await check('Sessão de Teste NÃO pode ser reescrita (ex.: renovar a hora)', async () => {
+  await assertFails(updateDoc(doc(asAnon, 'trialSessions', 'sessao_1'), { createdAt: serverTimestamp() }));
+});
+await check('Vaga NÃO pode ser apagada para liberar o limite', async () => {
+  await assertFails(deleteDoc(doc(asAnon, 'trialSlots', `${trialDayNow()}_1`)));
 });
 
 await testEnv.cleanup();

@@ -4,6 +4,7 @@ import { ArrowLeft, LogOut, ArrowUpCircle, X } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { useData } from '../contexts/DataContext';
 import { changeOwnPeriod } from '../services/authService';
+import { remainingPeriodChanges } from '../utils/academicTerm';
 
 const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -35,6 +36,10 @@ const Header: React.FC = () => {
   };
 
   const currentPeriodName = periods.find(p => p.id === userProfile?.periodId)?.name || 'Sem Período';
+  // Item 6.27: no máximo 2 trocas por semestre. A trava de verdade é a Security Rule.
+  const changesLeft = remainingPeriodChanges(userProfile?.periodChanges, new Date());
+  // Admin não tem limite (a regra deixa o admin gravar qualquer perfil).
+  const limitReached = userProfile?.role !== 'admin' && changesLeft === 0;
 
   const closePeriodModal = () => {
     setShowPeriodModal(false);
@@ -43,7 +48,7 @@ const Header: React.FC = () => {
   };
 
   const handleChangePeriod = async () => {
-    if (!selectedNewPeriod || !currentUser || !userProfile) return;
+    if (!selectedNewPeriod || !currentUser || !userProfile || limitReached) return;
 
     setIsChangingPeriod(true);
     setPeriodChangeError('');
@@ -55,12 +60,14 @@ const Header: React.FC = () => {
         currentPeriodId: userProfile.periodId || '',
         requestedPeriodId: selectedNewPeriod,
         timestamp: new Date().toISOString()
-      });
+      }, userProfile.periodChanges);
       closePeriodModal();
       navigate(`/periodo/${selectedNewPeriod}`);
     } catch (error) {
       console.error("Erro ao mudar de período", error);
-      setPeriodChangeError('Não foi possível mudar de período agora. Verifique sua conexão e tente de novo.');
+      setPeriodChangeError((error as { code?: string }).code === 'permission-denied'
+        ? 'Limite de trocas atingido neste semestre. Fale com o administrador.'
+        : 'Não foi possível mudar de período agora. Verifique sua conexão e tente de novo.');
     } finally {
       setIsChangingPeriod(false);
     }
@@ -311,7 +318,7 @@ const Header: React.FC = () => {
             <select
               value={selectedNewPeriod}
               onChange={(e) => { setSelectedNewPeriod(e.target.value); setPeriodChangeError(''); }}
-              disabled={isChangingPeriod}
+              disabled={isChangingPeriod || limitReached}
               className="w-full pl-4 pr-4 py-4 bg-gray-50 rounded-xl outline-none border-2 border-gray-200 focus:border-[#D4A017] transition-all font-bold text-[#003366] appearance-none mb-3"
             >
               <option value="" disabled>Selecione o novo período...</option>
@@ -320,9 +327,18 @@ const Header: React.FC = () => {
               ))}
             </select>
 
-            <p className="text-[11px] text-gray-500 font-medium text-center mb-4 leading-relaxed">
-              A troca vale na hora e você pode mudar de novo quando precisar. Seu progresso nos simulados e no Lab não se perde.
-            </p>
+            {limitReached ? (
+              <p className="bg-amber-50 text-amber-800 text-xs font-bold p-3 rounded-xl mb-4 text-center leading-relaxed">
+                Limite de trocas atingido neste semestre (2 de 2). Fale com o administrador se precisar trocar de novo.
+              </p>
+            ) : (
+              <p className="text-[11px] text-gray-500 font-medium text-center mb-4 leading-relaxed">
+                A troca vale na hora e seu progresso nos simulados e no Lab não se perde.{' '}
+                <strong className="text-[#003366]">
+                  Você ainda pode trocar de período {changesLeft} {changesLeft === 1 ? 'vez' : 'vezes'} neste semestre.
+                </strong>
+              </p>
+            )}
 
             {periodChangeError && (
               <p className="bg-red-50 text-red-700 text-xs font-bold p-3 rounded-xl mb-4 text-center">{periodChangeError}</p>
@@ -330,7 +346,7 @@ const Header: React.FC = () => {
 
             <button 
               onClick={handleChangePeriod}
-              disabled={!selectedNewPeriod || isChangingPeriod}
+              disabled={!selectedNewPeriod || isChangingPeriod || limitReached}
               className="w-full bg-[#003366] text-white py-4 rounded-xl font-black uppercase tracking-widest shadow-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all disabled:opacity-50"
             >
               {isChangingPeriod
