@@ -2434,8 +2434,46 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     **como visitante deslogado** (Estático e Guiado continuam abrindo).
   - Publicação: o usuário publica as regras no console **antes** do merge do código.
 
+  🛠️ **Fase 1 implementada em 2026-12-05** (branch `feat/vip-fase1`, **não publicada**; junto
+  com o 6.27):
+  - Regras (`firestore.rules`): `users/{uid}` deixou de ser "dono grava tudo" — o aluno não grava
+    `extraPeriodIds` (achado: antes ele mesmo se dava acesso a outros períodos, furando qualquer
+    limite), não apaga o próprio perfil e só troca de período subindo `periodChanges` de 1 em 1
+    (máx. 2 no semestre de `request.time`, UTC); `vip/{uid}`; `config/aiTrial` (público);
+    `trialSlots`/`trialSessions` (vagas `{dia}_{1..10}` com dia de Brasília, criadas em batch e
+    apontando uma para a outra; `createdAt` = hora do servidor). O campo do VIP chama
+    **`validUntil`** (não `validoAte`, convenção de nomes em inglês).
+  - Regra pura com teste: `utils/academicTerm.ts`, `utils/vip.ts`, `utils/aiTrial.ts`.
+  - Serviços: `vipService.ts`, `aiTrialService.ts`; `authService.changeOwnPeriod` grava o contador
+    e `setUserPeriodChanges` (admin) devolve uma troca.
+  - Servidor: `api/_lib/aiAccess.ts` (+ teste) decide admin/VIP/sessão de Teste; `/api/chat`
+    responde 401/403 com mensagem em português (`code: 'ai-access'`) antes de chamar o Gemini.
+    `verifyFirebaseIdToken` passou a devolver `admin: true` quando há o claim. Leitura de
+    `vip/{uid}` e das sessões por REST do Firestore, sem credencial de serviço.
+  - Cliente: `aiService.ts` manda `Authorization` (ID token) e `X-Trial-Session`; 401/403 não é
+    retentado e vira mensagem "🔒 …" no chat. `AuthContext` expõe `isVip`/`vipUntil`.
+    `features/osce/AiAccessGate.tsx` (+ teste) envolve RPG com IA e Paciente Virtual em
+    `OsceExecFlow`: VIP/admin entram; caso de Teste mostra o saldo do dia e ocupa a vaga;
+    demais veem "Exclusivo VIP" com link para o caso de Teste. Selos "👑 VIP" / "🧪 Teste
+    grátis" na lista do OSCE.
+  - Admin: aba **Usuários** ganhou a lista de VIPs (clique abre o usuário), conceder 30 dias /
+    6 meses / até uma data, revogar e "Liberar mais uma troca" de período. Aba **OSCE** ganhou
+    "Casos de Teste da IA" (um por modo, com o saldo do dia).
+  - Header: "Você ainda pode trocar de período X vez(es) neste semestre"; com 0, seletor travado
+    e "Limite de trocas atingido neste semestre. Fale com o administrador."
+  - Verificado: `typecheck` ✅, `lint` 22 (nenhum novo) ✅, `vitest` 443 ✅, `test:rules` ✅ (47
+    novos), `build` ✅; navegador como **visitante deslogado** contra o build local: login,
+    `/simulators`, estação estática e RPG Guiado abrem, sem erro de JS.
+  - ⚠️ **Achado: o banco de produção não tem nenhuma estação `rpg` nem `ai`** (33 estáticas +
+    21 guiadas, conferido via REST em 2026-12-05). Hoje nenhum simulado com IA está visível; a
+    trava fica pronta para quando forem cadastrados, e a área Teste só funciona depois que
+    existir ao menos uma estação de cada modo.
+  - **Falta (usuário):** publicar `firestore.rules` no console → testar Admin (conceder VIP a si
+    mesmo não é necessário: admin já passa) → aprovar o merge.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
-  2026-12-01, nada executado.* Ajusta o 6.20.
+  2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
+  detalhes lá), aguardando publicação.* Ajusta o 6.20.
   - Ao abrir a troca: "Você ainda pode trocar de período X vez(es) neste semestre"; com saldo
     zero: "Limite de trocas atingido neste semestre. Fale com o administrador."
   - Trava na **Security Rule** (o aluno grava o próprio perfil): contador por semestre que só

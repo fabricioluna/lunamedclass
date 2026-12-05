@@ -4,7 +4,8 @@ import { UserProfile } from '../../../services/authService';
 import * as adminService from '../../../services/adminService';
 import type { UserEmailSuggestion } from '../../../services/adminService';
 import { updateUserExtraPeriods } from '../../../services/authService';
-import { Search, Loader2, Save, UserX, ShieldCheck } from 'lucide-react';
+import { Search, Loader2, Save, UserX, ShieldCheck, Crown } from 'lucide-react';
+import { AdminUserVip, AdminVipList } from './AdminUserVip';
 
 interface AdminUserAccessProps {
   periods: Period[];
@@ -33,8 +34,8 @@ const AdminUserAccess: React.FC<AdminUserAccessProps> = ({ periods }) => {
       .catch((error) => console.error('Erro ao carregar e-mails pro autocompletar:', error));
   }, []);
 
-  const handleSearch = async () => {
-    const trimmed = emailInput.trim();
+  const handleSearch = async (emailOverride?: string) => {
+    const trimmed = (emailOverride ?? emailInput).trim();
     if (!trimmed) return;
 
     setIsSearching(true);
@@ -88,12 +89,19 @@ const AdminUserAccess: React.FC<AdminUserAccessProps> = ({ periods }) => {
         </p>
       </div>
 
+      <div className="mb-8">
+        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-3 flex items-center gap-1.5">
+          <Crown size={12} className="text-[#D4A017]" /> Usuários VIP — clique para abrir
+        </p>
+        <AdminVipList onPick={(email) => { setEmailInput(email); void handleSearch(email); }} />
+      </div>
+
       <div className="flex flex-col sm:flex-row gap-3 mb-8">
         <input
           type="email"
           value={emailInput}
           onChange={e => setEmailInput(e.target.value)}
-          onKeyDown={e => { if (e.key === 'Enter') handleSearch(); }}
+          onKeyDown={e => { if (e.key === 'Enter') void handleSearch(); }}
           placeholder="email@exemplo.com"
           list={EMAIL_DATALIST_ID}
           autoComplete="off"
@@ -108,7 +116,7 @@ const AdminUserAccess: React.FC<AdminUserAccessProps> = ({ periods }) => {
           ))}
         </datalist>
         <button
-          onClick={handleSearch}
+          onClick={() => void handleSearch()}
           disabled={!emailInput.trim() || isSearching}
           className="flex items-center justify-center gap-2 bg-[#003366] text-white px-6 py-4 rounded-xl font-black uppercase text-[10px] tracking-widest hover:bg-[#D4A017] transition-all disabled:opacity-50 shrink-0"
         >
@@ -182,6 +190,8 @@ const AdminUserAccess: React.FC<AdminUserAccessProps> = ({ periods }) => {
             {isSaving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
             {isSaving ? 'Salvando' : 'Salvar Acesso Extra'}
           </button>
+
+          <AdminUserVip user={foundUser} onUserChange={setFoundUser} />
         </div>
       )}
     </div>

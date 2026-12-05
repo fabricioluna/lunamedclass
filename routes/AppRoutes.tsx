@@ -18,6 +18,7 @@ const OsceView = lazy(() => import('../features/osce/OsceView'));
 const DynamicOsceView = lazy(() => import('../features/osce/DynamicOsceView'));
 const OsceSetupView = lazy(() => import('../features/osce/OsceSetupView'));
 const OsceAIView = lazy(() => import('../features/osce/OsceAIView'));
+const AiAccessGate = lazy(() => import('../features/osce/AiAccessGate'));
 const GuidedRpgView = lazy(() => import('../features/osce/GuidedRpgView'));
 const OsceModeSelectionView = lazy(() => import('../features/osce/OsceModeSelectionView'));
 const CalculatorsView = lazy(() => import('../views/CalculatorsView'));
@@ -297,8 +298,10 @@ const OsceExecFlow = () => {
 
   // Só Simulado Teórico conta resultado por enquanto — ver utils/resultsPolicy.ts.
   // Decisão "por enquanto" do usuário: reversível trocando COUNTED_RESULT_TYPES lá.
+  // Item 6.26: RPG com IA e Paciente Virtual só para VIP (ou o caso de Teste de cada modo).
   if (station.mode === 'rpg') {
     return (
+      <AiAccessGate station={station} onBack={onBack}>
       <DynamicOsceView
         station={station}
         onBack={onBack}
@@ -309,11 +312,16 @@ const OsceExecFlow = () => {
           }
         } : undefined}
       />
+      </AiAccessGate>
     );
   }
 
   if (station.mode === 'ai') {
-    return <OsceAIView station={station} onBack={onBack} />;
+    return (
+      <AiAccessGate station={station} onBack={onBack}>
+        <OsceAIView station={station} onBack={onBack} />
+      </AiAccessGate>
+    );
   }
 
   // RPG guiado (sem IA): nota calculada no próprio player. Mesma política de resultado do RPG.

@@ -25,6 +25,7 @@ export interface VerifyOptions {
 export interface VerifiedUser {
   uid: string;
   email?: string;
+  admin?: true; // Custom Claim de admin (scripts/set-admin-claim.mjs); ausente nos demais
 }
 
 export class AuthError extends Error {}
@@ -66,7 +67,7 @@ export async function verifyFirebaseIdToken(token: string, { projectId, getKeys,
   if (!validSignature) throw new AuthError('Assinatura inválida.');
 
   const nowS = Math.floor(now / 1000);
-  const { exp, iat, auth_time: authTime, aud, iss, sub, email } = payload;
+  const { exp, iat, auth_time: authTime, aud, iss, sub, email, admin } = payload;
 
   if (typeof exp !== 'number' || exp <= nowS) throw new AuthError('Token expirado.');
   if (typeof iat !== 'number' || iat > nowS + MAX_CLOCK_SKEW_S) throw new AuthError('Token emitido no futuro.');
@@ -75,7 +76,7 @@ export async function verifyFirebaseIdToken(token: string, { projectId, getKeys,
   if (iss !== `https://securetoken.google.com/${projectId}`) throw new AuthError('Emissor incorreto.');
   if (typeof sub !== 'string' || sub.length === 0 || sub.length > 128) throw new AuthError('Token sem usuário.');
 
-  return { uid: sub, email: typeof email === 'string' ? email : undefined };
+  return { uid: sub, email: typeof email === 'string' ? email : undefined, ...(admin === true ? { admin: true as const } : {}) };
 }
 
 // --- Chaves públicas do Google, com cache em memória respeitando o max-age da resposta ---------

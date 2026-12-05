@@ -10,6 +10,8 @@ import {
   UserProfile, UserRole, subscribeToProfile, createProfile, stampLastLogin, updateUserPeriod as updateUserPeriodService,
 } from '../services/authService';
 import { withClaimRole } from '../utils/effectiveProfile';
+import { subscribeToOwnVip } from '../services/vipService';
+import { isVipActive } from '../utils/vip';
 
 export type { UserRole, UserProfile };
 
@@ -17,6 +19,9 @@ interface AuthContextType {
   currentUser: FirebaseUser | null;
   userProfile: UserProfile | null;
   isAdmin: boolean;
+  // VIP (item 6.26): só para mostrar/esconder na tela. Quem decide de verdade é /api/chat.
+  isVip: boolean;
+  vipUntil: Date | null;
   isLoadingAuth: boolean;
   loginWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
@@ -32,14 +37,19 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [vipUntil, setVipUntil] = useState<Date | null>(null);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
 
   useEffect(() => {
     let unsubscribeProfile: (() => void) | null = null;
+    let unsubscribeVip: (() => void) | null = null;
 
     const unsubscribeAuth = auth.onAuthStateChanged(async (user) => {
       unsubscribeProfile?.();
       unsubscribeProfile = null;
+      unsubscribeVip?.();
+      unsubscribeVip = null;
+      setVipUntil(null);
 
       setCurrentUser(user);
 
@@ -52,6 +62,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setIsAdmin(isAdminClaim);
 
         let hasStampedLoginThisSession = false;
+
+        // Não entra no isLoadingAuth: a tela de login e o resto do app não esperam por isto.
+        unsubscribeVip = subscribeToOwnVip(user.uid, (status) => setVipUntil(status?.validUntil ?? null));
 
         unsubscribeProfile = subscribeToProfile(user.uid, (profile) => {
           if (profile) {
@@ -93,6 +106,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
     return () => {
       unsubscribeProfile?.();
+      unsubscribeVip?.();
       unsubscribeAuth();
     };
   }, []);
@@ -145,8 +159,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await signOut(auth);
   };
 
+  const isVip = isVipActive({ validUntil: vipUntil }, new Date());
+
   return (
-    <AuthContext.Provider value={{ currentUser, userProfile, isAdmin, isLoadingAuth, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, updateUserPeriod, logout }}>
+    <AuthContext.Provider value={{ currentUser, userProfile, isAdmin, isVip, vipUntil, isLoadingAuth, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, updateUserPeriod, logout }}>
       {children}
     </AuthContext.Provider>
   );

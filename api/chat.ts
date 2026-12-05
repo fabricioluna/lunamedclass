@@ -1,6 +1,13 @@
 import { GoogleGenerativeAI, type ModelParams } from '@google/generative-ai';
 import { ClinicalState, PhaseRules } from '../types';
 import { getClientIp, isRateLimited } from './_lib/rateLimit.js';
+import { bearerToken, getGoogleKeys, verifyFirebaseIdToken } from './_lib/firebaseAuth.js';
+import { decideAiAccess, firestoreRestGetter } from './_lib/aiAccess.js';
+
+// Mesmo projeto e chave pública de firebase.ts (a chave do Firebase é pública por design).
+const PROJECT_ID = 'monitor-virtual-fms';
+const FIREBASE_WEB_API_KEY = 'AIzaSyA_1Yjc5ez_9movyA4sGPM8z-9BZ3oeiLU';
+const getFirestoreDoc = firestoreRestGetter(PROJECT_ID, FIREBASE_WEB_API_KEY);
 
 interface ChatRequestBody {
   prompt: string;
@@ -39,6 +46,26 @@ export default async function handler(req: ChatRequest, res: ChatResponse) {
   if (isRateLimited(clientIp)) {
     return res.status(429).json({ error: 'Muitas requisições. Aguarde um minuto e tente novamente.' });
   }
+
+  // Item 6.26: só VIP (ou admin) e sessões da área Teste chegam ao Gemini. Antes disto o
+  // endpoint aceitava qualquer requisição (o limite por IP acima continua, contra abuso).
+  const trialHeader = req.headers['x-trial-session'];
+  const access = await decideAiAccess(
+    {
+      idToken: bearerToken(req.headers.authorization),
+      trialSessionId: (Array.isArray(trialHeader) ? trialHeader[0] : trialHeader) || null,
+    },
+    {
+      verifyToken: (token) => verifyFirebaseIdToken(token, { projectId: PROJECT_ID, getKeys: getGoogleKeys }),
+      getDoc: getFirestoreDoc,
+      now: Date.now(),
+    }
+  ).catch((error: unknown) => {
+    console.error('Falha ao verificar acesso à IA:', error);
+    return null;
+  });
+  if (!access) return res.status(503).json({ error: 'Não foi possível verificar seu acesso agora. Tente de novo em instantes.' });
+  if (!access.ok) return res.status(access.status).json({ error: access.error, code: 'ai-access' });
 
   try {
     const { prompt, context, mode, phaseRules, isFinalEvaluation } = req.body;
