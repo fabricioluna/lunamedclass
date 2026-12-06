@@ -29,7 +29,7 @@ export interface AccessDeps {
 }
 
 export type AccessDecision =
-  | { ok: true; kind: 'admin' | 'vip' | 'trial' }
+  | { ok: true; kind: 'admin' | 'vip' | 'trial'; uid?: string }
   | { ok: false; status: 401 | 403; error: string };
 
 export const VIP_ONLY_MESSAGE = 'Este simulado com IA é exclusivo para usuários VIP.';
@@ -57,11 +57,11 @@ export async function decideAiAccess(
     } catch {
       return { ok: false, status: 401, error: 'Sessão expirada. Entre de novo na sua conta.' };
     }
-    if (user.admin) return { ok: true, kind: 'admin' };
+    if (user.admin) return { ok: true, kind: 'admin', uid: user.uid };
 
     const vip = await deps.getDoc(`vip/${user.uid}`, input.idToken);
     const validUntil = timestampMs(vip?.validUntil);
-    if (validUntil !== null && validUntil > deps.now) return { ok: true, kind: 'vip' };
+    if (validUntil !== null && validUntil > deps.now) return { ok: true, kind: 'vip', uid: user.uid };
     // Logado e não VIP: ainda pode estar usando um caso de Teste.
   }
 

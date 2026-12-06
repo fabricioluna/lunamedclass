@@ -6,6 +6,7 @@ import { listAllMySections } from '../../services/roteirosService';
 import { compressImage } from '../../utils/imageCompression';
 import { usedImageIds, type RoteiroImage as RoteiroImageRecord } from '../../utils/roteiro';
 import type { PublicBankEntry } from '../../utils/roteiroCopy';
+import { formatMb, ownStorageBytes, STORAGE_QUOTA_BYTES } from '../../utils/roteiroQuota';
 import RoteiroImage from './RoteiroImage';
 import PublicBankPanel from './PublicBankPanel';
 
@@ -22,7 +23,7 @@ interface Props {
 const formatKb = (bytes: number) => `${Math.round(bytes / 1024)} KB`;
 
 const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) => {
-  const { currentUser } = useAuth();
+  const { currentUser, isAdmin } = useAuth();
   const [images, setImages] = useState<RoteiroImageRecord[] | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [message, setMessage] = useState('');
@@ -47,10 +48,17 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
     if (!files || files.length === 0 || !currentUser) return;
     setMessage('');
     const added: RoteiroImageRecord[] = [];
+    // Cota de 200 MB por VIP (Fase 6), conferida no aparelho antes de enviar. Admin não tem cota.
+    let used = ownStorageBytes(images ?? []);
     try {
       for (const [index, file] of [...files].entries()) {
         setUploading(files.length > 1 ? `Enviando ${index + 1} de ${files.length}...` : 'Enviando...');
         const compressed = await compressImage(file);
+        if (!isAdmin && used + compressed.blob.size > STORAGE_QUOTA_BYTES) {
+          setMessage(`Seu banco chegou ao limite de ${formatMb(STORAGE_QUOTA_BYTES)}. Apague fotos que não usa para enviar novas (fotos do banco público não ocupam espaço).`);
+          break;
+        }
+        used += compressed.blob.size;
         const { image, reused } = await addImageToBank(currentUser.uid, compressed, defaultLabel || file.name.replace(/\.[^.]+$/, ''));
         if (reused) setMessage('Essa foto já estava no seu banco — usei a mesma, sem duplicar.');
         added.push(image);
@@ -165,6 +173,14 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
         <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => handleFiles(e.target.files)} />
         {uploading && <span className="flex items-center gap-2 text-xs font-bold text-gray-500"><Loader2 size={14} className="animate-spin" /> {uploading}</span>}
       </div>
+      {images && !isAdmin && (
+        <div className="space-y-1">
+          <div className="h-1.5 rounded-full bg-gray-100 overflow-hidden">
+            <div className="h-full bg-[#D4A017]" style={{ width: `${Math.min(100, (ownStorageBytes(images) / STORAGE_QUOTA_BYTES) * 100)}%` }} />
+          </div>
+          <p className="text-[10px] font-bold text-gray-400">{formatMb(ownStorageBytes(images))} de {formatMb(STORAGE_QUOTA_BYTES)} usados</p>
+        </div>
+      )}
       {message && <p className="text-xs font-bold text-amber-700 bg-amber-50 rounded-xl p-3">{message}</p>}
 
       {images === null ? (

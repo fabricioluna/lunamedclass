@@ -347,6 +347,44 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // === IA DOS ROTEIROS (item 6.26, Fase 6) ===
+    // Teto mensal por VIP: aiUsage/{uid}_{AAAA-MM} (mês UTC de request.time). O servidor
+    // (/api/roteiro-import e /api/roteiro-hints) soma 1 com o token do próprio aluno ANTES de
+    // chamar a IA; a regra só deixa subir de 1 em 1 até o teto — passou disso, a escrita falha e
+    // a IA não é chamada. O aluno pode gastar a própria cota, nunca devolvê-la. Admin zera.
+    // Mesmo valor de utils/aiUsage.ts (AI_MONTHLY_LIMIT).
+    function currentMonth() {
+      let m = request.time.month();
+      return string(request.time.year()) + '-' + (m < 10 ? '0' + string(m) : string(m));
+    }
+
+    match /aiUsage/{usageId} {
+      allow read: if isAdmin() || (isSignedIn() && usageId.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}'));
+      allow create: if isSignedIn() && usageId == request.auth.uid + '_' + currentMonth()
+        && request.resource.data.keys().hasOnly(['count', 'updatedAt'])
+        && request.resource.data.count == 1;
+      allow update: if isSignedIn() && usageId == request.auth.uid + '_' + currentMonth()
+        && request.resource.data.keys().hasOnly(['count', 'updatedAt'])
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.count <= 100;
+      allow delete: if isAdmin();
+    }
+
+    // Cache compartilhado das dicas geradas por IA, por (estrutura + tipos das dicas): o segundo
+    // aluno que pede "Fêmur | Localização, Relações, Função" não gasta IA. Só cria (nunca
+    // reescreve); quem criou fica registrado; admin apaga entrada ruim.
+    match /roteiroDicasCache/{key} {
+      allow read: if canAuthor();
+      allow create: if canAuthor()
+        && request.resource.data.keys().hasOnly(['answer', 'question', 'hints', 'createdBy', 'createdAt'])
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.hints is list
+        && request.resource.data.hints.size() == 3
+        && request.resource.data.question is string
+        && request.resource.data.question.size() <= 200;
+      allow delete: if isAdmin();
+    }
+
     // Pesquisa institucional: link público, sem login (D6). Só cria, nunca sobrescreve; só
     // admin lê os resultados agregados.
     match /surveys/{id} {

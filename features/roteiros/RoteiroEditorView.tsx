@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, ImagePlus, PenLine, X, ChevronUp, ChevronDown, Check, AlertTriangle, ArrowLeft,
-  Layers, Brain, Users, Globe2, BookCopy,
+  Layers, Brain, Users, Globe2, BookCopy, Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
@@ -12,6 +12,9 @@ import { listMyImages } from '../../services/roteiroImagesService';
 import { listMyBankEntries, removeFromPublicBank, shareToPublicBank } from '../../services/roteiroBankService';
 import { publishRoteiroModel } from '../../services/roteiroModelsService';
 import { countModelItems, modelFromRoteiro, publicBankEntryId } from '../../utils/roteiroCopy';
+import { AI_MONTHLY_LIMIT, applyGeneratedHints, itemsNeedingHints, MAX_HINT_ITEMS_PER_CALL } from '../../utils/roteiroQuota';
+import { generateRoteiroHints } from '../../services/roteiroAiService';
+import { getMyAiUsage } from '../../services/aiUsageService';
 import {
   emptyItem, estimateBytes, SECTION_SAFE_BYTES,
   type Mark, type Roteiro, type RoteiroImage as RoteiroImageRecord, type RoteiroItem, type RoteiroSection,
@@ -67,6 +70,9 @@ const RoteiroEditor: React.FC = () => {
   const [marking, setMarking] = useState<{ itemId: string; imageIndex: number } | null>(null);
   const [newSectionTitle, setNewSectionTitle] = useState('');
   const [bankEntries, setBankEntries] = useState<Set<string>>(new Set());
+  const [aiUsage, setAiUsage] = useState<number | null>(null);
+  const [hinting, setHinting] = useState(false);
+  const [hintMessage, setHintMessage] = useState('');
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingTasks = useRef(new Map<string, () => Promise<unknown>>());
@@ -177,6 +183,43 @@ const RoteiroEditor: React.FC = () => {
 
   const updateItem = (sectionId: string, itemId: string, change: (i: RoteiroItem) => RoteiroItem) =>
     updateSection(sectionId, (s) => ({ ...s, items: s.items.map((i) => (i.id === itemId ? change(i) : i)) }));
+
+  useEffect(() => {
+    if (!currentUser || isAdmin) return;
+    getMyAiUsage(currentUser.uid).then(setAiUsage).catch(() => setAiUsage(null));
+  }, [currentUser, isAdmin]);
+
+  // Pergunta + 3 dicas por IA para os itens da seção que estão sem nenhuma dica (Fase 6). Uma
+  // chamada por seção; o que já estiver no cache compartilhado não gasta uso.
+  const handleGenerateHints = async (section: RoteiroSection) => {
+    if (!roteiro || !currentUser) return;
+    const pending = itemsNeedingHints(section).slice(0, MAX_HINT_ITEMS_PER_CALL);
+    if (pending.length === 0) return;
+    if (!confirm(`Gerar pergunta e 3 dicas para ${pending.length} item(ns) sem dicas, nos tipos de cada item? Gasta no máximo 1 uso de IA. Revise o resultado — a IA pode errar.`)) return;
+    setHinting(true);
+    setHintMessage('');
+    try {
+      const { results, fromCache, generated } = await generateRoteiroHints(
+        pending.map((i) => ({ answer: i.answer.trim(), hintTypes: i.hints.map((h) => h.type) })),
+        { roteiroTitle: roteiro.title, sectionTitle: section.title }
+      );
+      const byId = new Map(pending.map((item, k) => [item.id, results[k]]));
+      updateSection(section.id, (s) => ({
+        ...s,
+        items: s.items.map((item) => {
+          const g = byId.get(item.id);
+          return g ? applyGeneratedHints(item, g) : item;
+        }),
+      }));
+      const missed = pending.length - fromCache - generated;
+      setHintMessage(`${generated} item(ns) com dicas novas${fromCache ? `, ${fromCache} do cache (sem gastar)` : ''}${missed > 0 ? `; ${missed} sem resposta da IA — tente de novo ou escreva à mão` : ''}.`);
+      if (!isAdmin) getMyAiUsage(currentUser.uid).then(setAiUsage).catch(() => {});
+    } catch (err) {
+      setHintMessage(err instanceof Error ? err.message : 'A IA não respondeu agora.');
+    } finally {
+      setHinting(false);
+    }
+  };
 
   const myPeriodId = userProfile?.periodId ?? '';
   const shared = !!roteiro?.sharedPeriodId;
@@ -388,6 +431,26 @@ const RoteiroEditor: React.FC = () => {
               <Trash2 size={14} /> Apagar seção
             </button>
           </div>
+          {(() => {
+            const pendingHints = itemsNeedingHints(active).length;
+            return (
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  onClick={() => handleGenerateHints(active)}
+                  disabled={hinting || pendingHints === 0}
+                  title={pendingHints === 0 ? 'Todos os itens com nome já têm dicas' : 'Só itens sem nenhuma dica; o que você escreveu não é tocado'}
+                  className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D4A017] text-[#003366] text-[10px] font-black uppercase tracking-widest hover:bg-[#003366] hover:text-white disabled:opacity-40"
+                >
+                  {hinting ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
+                  {hinting ? 'Gerando dicas…' : `Gerar dicas com IA (${Math.min(pendingHints, MAX_HINT_ITEMS_PER_CALL)})`}
+                </button>
+                <span className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                  {isAdmin ? 'IA sem limite (admin)' : aiUsage === null ? '' : `IA este mês: ${aiUsage} de ${AI_MONTHLY_LIMIT}`}
+                </span>
+                {hintMessage && <span className="text-xs font-bold text-[#003366]">{hintMessage}</span>}
+              </div>
+            );
+          })()}
           {activeBytes > SECTION_SAFE_BYTES && (
             <p className="text-xs font-bold text-amber-800 bg-amber-50 rounded-xl p-3 flex items-center gap-2">
               <AlertTriangle size={14} /> Esta seção está ficando grande demais para salvar. Divida em duas seções.
