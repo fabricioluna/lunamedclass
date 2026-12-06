@@ -2619,6 +2619,14 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   visitante deslogado sem erro de JS. **Todas as 6 fases do 6.26 no ar** — falta só o teste
   manual com contas VIP (abaixo).
 
+  🐞 **Incidente 2026-12-06 (achado pelo usuário no primeiro uso real):** marcação sem tracejado
+  saía com `dashed: undefined` e o Firestore recusava a seção inteira ("Unsupported field value:
+  undefined") — nada salvava. Escapou porque o teste de navegador da Fase 2 usou página de teste
+  sem gravar no Firestore. Corrigido (`c394691`): o editor não gera mais a chave e
+  `withoutUndefined` limpa roteiro/seção antes de gravar; teste de regressão no
+  `MarkEditor.test.tsx`. Junto: regra da turma passa a aceitar admin sem VIP (precisa publicar
+  `firestore.rules` de novo).
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
