@@ -1,16 +1,12 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getClientIp, isRateLimited } from './_lib/rateLimit.js';
-import { bearerToken, getGoogleKeys, verifyFirebaseIdToken } from './_lib/firebaseAuth.js';
-import { decideAiAccess, firestoreRestGetter } from './_lib/aiAccess.js';
 import { buildImportPrompt, MAX_IMPORT_CHARS } from './_lib/roteiroImportPrompt.js';
+import { consumeAiQuota, QUOTA_MESSAGE, roteiroAiGate } from './_lib/roteiroGate.js';
 
 // /api/roteiro-import — organiza o texto de um roteiro (extraído do PDF no navegador) em seções e
-// estruturas (item 6.26, Fase 5). Só VIP ou admin: a sessão da área Teste NÃO vale aqui (ela é
-// para os casos do OSCE). O cliente valida e o aluno revisa o resultado antes de criar o roteiro.
+// estruturas (item 6.26, Fase 5). Só VIP ou admin; cada chamada gasta 1 uso do teto mensal
+// (Fase 6). O cliente valida e o aluno revisa o resultado antes de criar o roteiro.
 
-const PROJECT_ID = 'monitor-virtual-fms';
-const FIREBASE_WEB_API_KEY = 'AIzaSyA_1Yjc5ez_9movyA4sGPM8z-9BZ3oeiLU';
-const getFirestoreDoc = firestoreRestGetter(PROJECT_ID, FIREBASE_WEB_API_KEY);
 const MODEL = 'gemini-3.6-flash';
 
 interface ImportRequest {
@@ -30,21 +26,8 @@ export default async function handler(req: ImportRequest, res: ImportResponse) {
     return res.status(429).json({ error: 'Muitas requisições. Aguarde um minuto e tente novamente.' });
   }
 
-  const access = await decideAiAccess(
-    { idToken: bearerToken(req.headers.authorization), trialSessionId: null },
-    {
-      verifyToken: (token) => verifyFirebaseIdToken(token, { projectId: PROJECT_ID, getKeys: getGoogleKeys }),
-      getDoc: getFirestoreDoc,
-      now: Date.now(),
-    }
-  ).catch((error: unknown) => {
-    console.error('Falha ao verificar acesso à IA:', error);
-    return null;
-  });
-  if (!access) return res.status(503).json({ error: 'Não foi possível verificar seu acesso agora. Tente de novo em instantes.' });
-  if (!access.ok) {
-    return res.status(access.status).json({ error: 'Importar com IA é exclusivo para usuários VIP.', code: 'ai-access' });
-  }
+  const gate = await roteiroAiGate(req.headers, 'Importar com IA é exclusivo para usuários VIP.');
+  if (!gate.ok) return res.status(gate.status).json(gate.body);
 
   const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
   const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName : 'roteiro';
@@ -53,6 +36,7 @@ export default async function handler(req: ImportRequest, res: ImportResponse) {
   if (!process.env.GEMINI_API_KEY) return res.status(500).json({ error: 'Chave de API não configurada no servidor Vercel.' });
 
   try {
+    if ((await consumeAiQuota(gate)) === 'limit') return res.status(429).json({ error: QUOTA_MESSAGE, code: 'ai-quota' });
     const model = new GoogleGenerativeAI(process.env.GEMINI_API_KEY).getGenerativeModel({
       model: MODEL,
       generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },

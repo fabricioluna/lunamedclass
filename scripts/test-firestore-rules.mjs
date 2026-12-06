@@ -21,7 +21,7 @@
 
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, getDocs, writeBatch, serverTimestamp, query, where } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc, addDoc, collection, deleteDoc, getDocs, writeBatch, serverTimestamp, query, where, increment } from 'firebase/firestore';
 
 const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
 
@@ -686,6 +686,60 @@ await check('Modelos: VIP lê; aluno comum e visitante NÃO', async () => {
   await assertSucceeds(getDocs(collection(asStudentF, 'roteiroModelos')));
   await assertFails(getDocs(collection(asStudentC, 'roteiroModelos')));
   await assertFails(getDocs(collection(asAnon, 'roteiroModelos')));
+});
+
+// === IA DOS ROTEIROS — FASE 6: teto mensal e cache de dicas ===
+const monthNow = () => new Date().toISOString().slice(0, 7);
+const usageRef = (db, uid, month = monthNow()) => doc(db, 'aiUsage', `${uid}_${month}`);
+await check('Cota de IA: primeiro uso do mês cria com 1', async () => {
+  await assertSucceeds(setDoc(usageRef(asStudentF, STUDENT_F), { count: 1 }));
+});
+await check('Cota de IA: soma de 1 em 1 (increment)', async () => {
+  await assertSucceeds(updateDoc(usageRef(asStudentF, STUDENT_F), { count: increment(1) }));
+});
+await check('Cota de IA: NÃO volta o contador nem pula', async () => {
+  await assertFails(updateDoc(usageRef(asStudentF, STUDENT_F), { count: 0 }));
+  await assertFails(updateDoc(usageRef(asStudentF, STUDENT_F), { count: 10 }));
+});
+await check('Cota de IA: NÃO apaga para zerar (só admin)', async () => {
+  await assertFails(deleteDoc(usageRef(asStudentF, STUDENT_F)));
+});
+await check('Cota de IA: NÃO cria já com saldo gasto baixo/alto nem em outro mês', async () => {
+  await assertFails(setDoc(usageRef(asStudentG, STUDENT_G), { count: 0 }));
+  await assertFails(setDoc(usageRef(asStudentG, STUDENT_G, '2020-01'), { count: 1 }));
+});
+await check('Cota de IA: NÃO mexe no contador de outro aluno', async () => {
+  await assertFails(updateDoc(usageRef(asStudentG, STUDENT_F), { count: increment(1) }));
+  await assertFails(getDoc(usageRef(asStudentG, STUDENT_F)));
+});
+await check('Cota de IA: para no teto (100)', async () => {
+  await testEnv.withSecurityRulesDisabled((ctx) => setDoc(usageRef(ctx.firestore(), STUDENT_H), { count: 100 }));
+  await assertFails(updateDoc(usageRef(asStudentH, STUDENT_H), { count: increment(1) }));
+  await assertSucceeds(getDoc(usageRef(asStudentH, STUDENT_H)));
+});
+await check('Cota de IA: admin zera', async () => {
+  await assertSucceeds(deleteDoc(usageRef(asAdmin, STUDENT_H)));
+});
+
+const dica = (uid, extra = {}) => ({
+  answer: 'Fêmur', question: 'Qual osso?', createdBy: uid, createdAt: 0,
+  hints: [{ type: 'Localização', text: 'Coxa' }, { type: 'Relações', text: 'x' }, { type: 'Função', text: 'y' }], ...extra,
+});
+await check('Cache de dicas: VIP cria e lê', async () => {
+  await assertSucceeds(setDoc(doc(asStudentF, 'roteiroDicasCache', 'k1'), dica(STUDENT_F)));
+  await assertSucceeds(getDoc(doc(asStudentG, 'roteiroDicasCache', 'k1')));
+});
+await check('Cache de dicas: NÃO reescreve entrada existente', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroDicasCache', 'k1'), dica(STUDENT_G)));
+});
+await check('Cache de dicas: NÃO cria em nome de outro nem com campo extra', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroDicasCache', 'k2'), dica(STUDENT_F)));
+  await assertFails(setDoc(doc(asStudentG, 'roteiroDicasCache', 'k3'), dica(STUDENT_G, { extra: 1 })));
+});
+await check('Cache de dicas: aluno comum NÃO lê nem cria; admin apaga', async () => {
+  await assertFails(getDoc(doc(asStudentC, 'roteiroDicasCache', 'k1')));
+  await assertFails(setDoc(doc(asStudentC, 'roteiroDicasCache', 'k4'), dica(STUDENT_C)));
+  await assertSucceeds(deleteDoc(doc(asAdmin, 'roteiroDicasCache', 'k1')));
 });
 
 await testEnv.cleanup();

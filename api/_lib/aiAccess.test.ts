@@ -29,12 +29,12 @@ describe('decideAiAccess', () => {
 
   it('admin passa', async () => {
     const r = await decideAiAccess({ idToken: 't', trialSessionId: null }, makeDeps({}, { t: { uid: 'a', admin: true } }));
-    expect(r).toEqual({ ok: true, kind: 'admin' });
+    expect(r).toEqual({ ok: true, kind: 'admin', uid: 'a' });
   });
 
   it('VIP ativo passa', async () => {
     const deps = makeDeps({ 'vip/u1': { validUntil: { timestampValue: iso(NOW + 1000) } } }, { t: { uid: 'u1' } });
-    expect(await decideAiAccess({ idToken: 't', trialSessionId: null }, deps)).toEqual({ ok: true, kind: 'vip' });
+    expect(await decideAiAccess({ idToken: 't', trialSessionId: null }, deps)).toEqual({ ok: true, kind: 'vip', uid: 'u1' });
   });
 
   it('VIP vencido e sem sessão de teste: 403', async () => {

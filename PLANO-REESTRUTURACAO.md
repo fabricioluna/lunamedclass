@@ -2584,14 +2584,43 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     endpoint só existe depois do deploy e exige login VIP) — teste manual do usuário.
   - ⚠️ Ainda sem teto mensal de IA por VIP (Fase 6); hoje só o limite por IP.
 
+  🚀 **Fase 5 no ar em 2026-12-06** (merge `6253e7c`). Conferido: `/api/roteiro-import` sem login
+  → 401 (também com cabeçalho de sessão de Teste); visitante deslogado sem erro de JS.
+
+  🛠️ **Fase 6 implementada em 2026-12-06** (branch `feat/vip-fase6-dicas`, **não publicada**;
+  **regras novas** — publicar `firestore.rules` antes do merge):
+  - **Dicas por IA:** botão "Gerar dicas com IA (N)" na seção do editor. Só itens com nome e
+    **sem nenhuma dica** (nada do aluno é sobrescrito; pergunta só se vazia), até 40 por chamada,
+    nos **tipos de cada item** (direcionamento: Origem, Inserção, Ação...). A IA pode trocar um
+    tipo que não se aplica (ex.: "Origem" de acidente ósseo). Prompt proíbe a dica entregar o
+    nome e pede texto curto e correto (`api/_lib/roteiroAi.ts`). `POST /api/roteiro-hints`.
+  - **Cache compartilhado** `roteiroDicasCache/{sha256(estrutura+tipos)}` (sem acento/caixa):
+    quem pede o que já foi gerado não gasta IA. Só cria (nunca reescreve), `createdBy`
+    registrado, admin apaga. ⚠️ Risco aceito: um VIP poderia gravar entrada ruim direto pela
+    regra; o aluno revisa as dicas e o admin apaga.
+  - **Teto mensal:** `aiUsage/{uid}_{AAAA-MM}` (mês UTC), **100 usos/mês por VIP** (1 uso = 1
+    chamada que vai à IA: importar ou gerar dicas; cache não conta; admin isento). O servidor
+    soma +1 com o token do próprio aluno **antes** de chamar a IA; a regra só aceita +1 até 100
+    e não deixa apagar (só admin zera). Testado de ponta a ponta no emulador via REST
+    (`npm run test:roteiro-ai`, script novo). Editor mostra "IA este mês: X de 100".
+  - **Cota de fotos:** 200 MB por VIP, conferida **no aparelho** antes de enviar (barra de uso no
+    banco; referência não ocupa; admin sem cota). ⚠️ Não é garantida no servidor (o Storage não
+    soma tamanhos) — o limite de 1,5 MB por arquivo continua na regra.
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 500 ✅, `test:rules` ✅ (+12),
+    `test:roteiro-ai` ✅ (5), `build` ✅. **Chamada real ao Gemini não testada** (precisa de
+    deploy + login VIP).
+  - Complementos (mesma branch, 2026-12-06): Admin → Usuários mostra "IA dos roteiros neste mês:
+    X de 100" e **"Zerar uso do mês"** (apaga `aiUsage/{uid}_{mês}`; a regra já permitia só ao
+    admin). Renomear um item atualiza o nome das fotos dele no banco público (apaga e recria a
+    entrada ao sair do campo, só se o nome mudou).
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
     aluno; roteiro com conta VIP no celular (câmera real) e no computador; camadas e flashcards;
     itens 6.21/6.24/6.25 ainda sem teste manual.
   - **Usuário:** cadastrar estações `rpg`/`ai` (sem elas a área Teste não oferece nada).
-  - Fases 5 (importar PDF + divisão por IA) e 6 (dicas por IA, direcionamento, cache, cota de
-    200 MB e teto mensal) ainda não começadas.
+  - 🔴 Fase 6: usuário publicar `firestore.rules` (aiUsage, roteiroDicasCache) → merge.
 
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
