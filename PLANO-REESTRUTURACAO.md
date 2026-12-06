@@ -2614,13 +2614,18 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     admin). Renomear um item atualiza o nome das fotos dele no banco público (apaga e recria a
     entrada ao sair do campo, só se o nome mudou).
 
+  🚀 **Fase 6 no ar em 2026-12-06** (merge `cdb5cc2`; regras publicadas pelo usuário antes).
+  Conferido: `/api/roteiro-hints`, `/api/roteiro-import` e `/api/chat` sem login → 401;
+  visitante deslogado sem erro de JS. **Todas as 6 fases do 6.26 no ar** — falta só o teste
+  manual com contas VIP (abaixo).
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
     aluno; roteiro com conta VIP no celular (câmera real) e no computador; camadas e flashcards;
     itens 6.21/6.24/6.25 ainda sem teste manual.
   - **Usuário:** cadastrar estações `rpg`/`ai` (sem elas a área Teste não oferece nada).
-  - 🔴 Fase 6: usuário publicar `firestore.rules` (aiUsage, roteiroDicasCache) → merge.
+  - ✅ Fase 6 publicada (2026-12-06).
 
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
