@@ -2560,6 +2560,30 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   deslogado: login, `/simulators`, estação estática e RPG Guiado abrem, sem erro de JS;
   `roteiroModelos`/`roteiroBanco` sem login → 403. Telas de roteiro com VIP: teste manual.
 
+  🛠️ **Fase 5 implementada em 2026-12-06** (branch `feat/vip-fase5-importar`, **não
+  publicada**; **sem regra nova**):
+  - "Novo roteiro → Importar de PDF ou texto" (`features/roteiros/ImportRoteiroPanel.tsx`): o PDF
+    é lido **no navegador** (`pdfjs-dist` 6.4.299, carregado sob demanda em chunk separado;
+    `utils/pdfText.ts`) — o arquivo nunca sobe. PDF sem texto (escaneado) é detectado e o aluno
+    é orientado a colar/digitar a lista.
+  - **Organizar com IA:** `POST /api/roteiro-import` (novo), **só VIP/admin** — a sessão da área
+    Teste não vale aqui. 1 chamada, só texto (≤ 30 mil caracteres), `gemini-3.6-flash` em modo
+    JSON, prompt que proíbe inventar estruturas (`api/_lib/roteiroImportPrompt.ts`). O cliente
+    valida a resposta (`utils/roteiroImport.ts`, `sanitizeOutline`: limites, repetidos, seção
+    vazia).
+  - **Organizar sem IA** (zero token): uma estrutura por linha; títulos de seção por `##`,
+    "Pelve:" ou MAIÚSCULAS; marcadores (1., -, •, a)) removidos; frase com mais de 8 palavras
+    descartada. Bom para lista colada; num PDF inteiro traz ruído (objetivos, observações) — por
+    isso a IA.
+  - **Revisão antes de criar:** renomear roteiro/seções, tirar seção ou estrutura, acrescentar
+    estrutura, "Não dividir em seções" ↔ "Usar a divisão sugerida". Cria roteiro + seções em um
+    batch; fotos, perguntas e dicas o aluno completa depois.
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 490 ✅, `build` ✅. Leitura de PDF
+    conferida no navegador com 3 roteiros reais da UC IX (4 e 5 páginas lidas; o PDF escaneado
+    de 11 páginas detectado como sem texto). **A chamada real à IA não foi testada** (o
+    endpoint só existe depois do deploy e exige login VIP) — teste manual do usuário.
+  - ⚠️ Ainda sem teto mensal de IA por VIP (Fase 6); hoje só o limite por IP.
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
