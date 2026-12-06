@@ -38,6 +38,19 @@ describe('MarkEditor', () => {
     expect(marks[0]).toMatchObject({ kind: 'arrow', points: [0.1, 0.1, 0.5, 0.5] });
   });
 
+  // Incidente 2026-12-06: marca sem tracejado ia com dashed: undefined e o Firestore recusava
+  // salvar a seção inteira ("Unsupported field value: undefined").
+  it('nenhuma marca sai com campo undefined (seta, pincel)', () => {
+    const { surface, onSave } = renderEditor();
+    drag(surface, [100, 75], [500, 375]);
+    fireEvent.click(screen.getByTitle('Pintar área'));
+    drag(surface, [100, 100], [600, 400], 10);
+    fireEvent.click(screen.getByText('Salvar marcações'));
+    const [marks] = onSave.mock.calls[0] as [Mark[]];
+    expect(marks).toHaveLength(2);
+    marks.forEach((m) => expect(Object.values(m)).not.toContain(undefined));
+  });
+
   it('clique sem arrastar não cria marca', () => {
     const { surface, onSave } = renderEditor();
     drag(surface, [100, 75], [101, 75], 1);

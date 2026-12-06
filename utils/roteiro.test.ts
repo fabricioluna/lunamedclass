@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   emptyItem, roundCoord, flattenPoints, pairPoints, simplifyStroke, arrowHeadPoints, isValidMark,
-  hintAsLabText, usedImageIds, fitWithin, estimateBytes, DEFAULT_HINT_TYPES, type Mark,
+  hintAsLabText, usedImageIds, fitWithin, estimateBytes, DEFAULT_HINT_TYPES, withoutUndefined, type Mark,
 } from './roteiro';
 
 describe('item novo', () => {
@@ -85,4 +85,16 @@ it('uma seção de 40 itens com marcações fica muito abaixo do limite do docum
   const mark: Mark = { id: 'm1', kind: 'paint', points: Array.from({ length: 200 }, () => 0.1234), color: '#ef4444', width: 0.01 };
   const items = Array.from({ length: 40 }, () => ({ ...emptyItem(), images: [{ imageId: 'img', marks: [mark, mark] }] }));
   expect(estimateBytes({ items })).toBeLessThan(200_000);
+});
+
+describe('withoutUndefined', () => {
+  it('tira chaves undefined em qualquer profundidade (o Firestore recusa)', () => {
+    const section = { title: 'Pelve', items: [{ images: [{ marks: [{ id: 'm', dashed: undefined, points: [0, 1] }] }] }] };
+    expect(withoutUndefined(section)).toEqual({ title: 'Pelve', items: [{ images: [{ marks: [{ id: 'm', points: [0, 1] }] }] }] });
+    expect(JSON.stringify(withoutUndefined(section))).not.toContain('dashed');
+  });
+
+  it('mantém false, 0, null e texto vazio', () => {
+    expect(withoutUndefined({ a: false, b: 0, c: null, d: '' })).toEqual({ a: false, b: 0, c: null, d: '' });
+  });
 });
