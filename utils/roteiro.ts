@@ -51,6 +51,8 @@ export interface Roteiro {
   hintTypes: string[]; // tipos padrão das 3 dicas, ajustáveis item a item
   sections: { id: string; title: string }[]; // índice para a lista, na ordem
   sharedPeriodId?: string; // Fase 4: período (turma) com quem está compartilhado; '' = ninguém
+  periodId?: string; // período e UC do conteúdo (opcionais, utils/roteiroClass.ts); '' = não informado
+  disciplineId?: string;
   createdAt: number;
   updatedAt: number;
 }

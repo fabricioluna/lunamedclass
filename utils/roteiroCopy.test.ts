@@ -66,6 +66,7 @@ describe('modelos', () => {
     expect(model.sections[0].items).toEqual([{ answer: 'Acetábulo', question: '', hints: section.items[0].hints }]);
     expect(JSON.stringify(model)).not.toContain('imageId');
     expect(countModelItems(model)).toBe(1);
+    expect(modelFromRoteiro({ ...roteiro, periodId: 'p5', disciplineId: 'uc9' }, [section], 0)).toMatchObject({ periodId: 'p5', disciplineId: 'uc9' });
   });
 
   it('roteiro a partir do modelo nasce sem fotos, com os tipos das dicas', () => {

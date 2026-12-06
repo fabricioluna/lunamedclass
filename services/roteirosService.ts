@@ -5,6 +5,7 @@ import {
 import { DEFAULT_HINT_TYPES, newId, usedImageIds, withoutUndefined, type Roteiro, type RoteiroSection } from '../utils/roteiro';
 import { copySections, roteiroIndex, sectionsFromModel, type RoteiroModel } from '../utils/roteiroCopy';
 import { outlineToSections, type ImportedOutline } from '../utils/roteiroImport';
+import type { RoteiroClass } from '../utils/roteiroClass';
 import { ensureInMyBank, getImagesByIds, listMyImages } from './roteiroImagesService';
 
 // Roteiros de anatomia do aluno VIP (item 6.26, Fase 2). Toda lista filtra por ownerId no
@@ -22,6 +23,8 @@ const toRoteiro = (id: string, data: Record<string, unknown>): Roteiro => ({
   hintTypes: Array.isArray(data.hintTypes) ? (data.hintTypes as string[]) : DEFAULT_HINT_TYPES,
   sections: Array.isArray(data.sections) ? (data.sections as Roteiro['sections']) : [],
   sharedPeriodId: String(data.sharedPeriodId ?? ''),
+  periodId: String(data.periodId ?? ''),
+  disciplineId: String(data.disciplineId ?? ''),
   createdAt: Number(data.createdAt ?? 0),
   updatedAt: Number(data.updatedAt ?? 0),
 });
@@ -39,9 +42,11 @@ export const getRoteiro = async (id: string): Promise<Roteiro | null> => {
   return snap.exists() ? toRoteiro(snap.id, snap.data()) : null;
 };
 
-export const createRoteiro = async (uid: string, title: string, hintTypes: string[]): Promise<Roteiro> => {
+export const createRoteiro = async (uid: string, title: string, hintTypes: string[], klass: RoteiroClass): Promise<Roteiro> => {
   const now = Date.now();
-  const roteiro: Roteiro = { id: doc(roteirosCollection).id, ownerId: uid, title, hintTypes, sections: [], sharedPeriodId: '', createdAt: now, updatedAt: now };
+  const roteiro: Roteiro = {
+    id: doc(roteirosCollection).id, ownerId: uid, title, hintTypes, sections: [], sharedPeriodId: '', ...klass, createdAt: now, updatedAt: now,
+  };
   await setDoc(roteiroRef(roteiro.id), roteiroData(roteiro));
   return roteiro;
 };
@@ -111,11 +116,13 @@ export const listSharedWithPeriod = async (periodId: string): Promise<Roteiro[]>
 };
 
 // Roteiro e todas as seções num batch só: nunca fica roteiro pela metade.
-const createWithSections = async (uid: string, title: string, hintTypes: string[], sections: RoteiroSection[]): Promise<Roteiro> => {
+const createWithSections = async (
+  uid: string, title: string, hintTypes: string[], sections: RoteiroSection[], klass: RoteiroClass
+): Promise<Roteiro> => {
   const now = Date.now();
   const roteiro: Roteiro = {
     id: doc(roteirosCollection).id, ownerId: uid, title, hintTypes,
-    sections: roteiroIndex(sections), sharedPeriodId: '', createdAt: now, updatedAt: now,
+    sections: roteiroIndex(sections), sharedPeriodId: '', ...klass, createdAt: now, updatedAt: now,
   };
   const batch = writeBatch(firestoreDB);
   batch.set(roteiroRef(roteiro.id), roteiroData(roteiro));
@@ -136,12 +143,19 @@ export const duplicateRoteiro = async (source: Roteiro, uid: string): Promise<Ro
     imageIdMap.set(image.id, own.id);
   }
   const copies = copySections(sections, uid, imageIdMap);
-  return createWithSections(uid, `${source.title} (cópia)`.slice(0, 80), source.hintTypes, copies);
+  return createWithSections(uid, `${source.title} (cópia)`.slice(0, 80), source.hintTypes, copies, {
+    periodId: source.periodId ?? '', disciplineId: source.disciplineId ?? '',
+  });
 };
 
-export const createRoteiroFromModel = async (model: RoteiroModel, uid: string): Promise<Roteiro> =>
-  createWithSections(uid, model.title, model.hintTypes, sectionsFromModel(model, uid));
+// Sem período/UC no modelo, vale o do aluno (`fallback`).
+export const createRoteiroFromModel = async (model: RoteiroModel, uid: string, fallback: RoteiroClass): Promise<Roteiro> =>
+  createWithSections(uid, model.title, model.hintTypes, sectionsFromModel(model, uid), model.periodId
+    ? { periodId: model.periodId, disciplineId: model.disciplineId ?? '' }
+    : fallback);
 
 // Fase 5: roteiro importado (PDF/texto), já revisado pelo aluno.
-export const createRoteiroFromOutline = async (outline: ImportedOutline, uid: string, hintTypes: string[]): Promise<Roteiro> =>
-  createWithSections(uid, outline.title || 'Roteiro importado', hintTypes, outlineToSections(outline, uid, hintTypes));
+export const createRoteiroFromOutline = async (
+  outline: ImportedOutline, uid: string, hintTypes: string[], klass: RoteiroClass
+): Promise<Roteiro> =>
+  createWithSections(uid, outline.title || 'Roteiro importado', hintTypes, outlineToSections(outline, uid, hintTypes), klass);
