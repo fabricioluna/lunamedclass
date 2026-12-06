@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { BookOpenCheck, Images, Plus, Loader2, ChevronRight, Trash2, Users, Globe2, BookCopy } from 'lucide-react';
+import { BookOpenCheck, Images, Plus, Loader2, ChevronRight, Trash2, Users, Globe2, BookCopy, FileText } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   createRoteiro, createRoteiroFromModel, deleteRoteiro, listMyRoteiros, listSharedWithPeriod,
@@ -9,6 +9,7 @@ import { deleteRoteiroModel, listRoteiroModels } from '../../services/roteiroMod
 import { DEFAULT_HINT_TYPES, type Roteiro } from '../../utils/roteiro';
 import { countModelItems, type RoteiroModel } from '../../utils/roteiroCopy';
 import PublicBankPanel from './PublicBankPanel';
+import ImportRoteiroPanel from './ImportRoteiroPanel';
 import VipOnly from './VipOnly';
 import ImageBankPanel from './ImageBankPanel';
 import HintTypesPicker from './HintTypesPicker';
@@ -30,6 +31,7 @@ const RoteirosHome: React.FC = () => {
   const periodId = userProfile?.periodId ?? '';
   const [roteiros, setRoteiros] = useState<Roteiro[] | null>(null);
   const [creating, setCreating] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [title, setTitle] = useState('');
   const [hintTypes, setHintTypes] = useState<string[]>(DEFAULT_HINT_TYPES);
   const [busy, setBusy] = useState(false);
@@ -170,7 +172,15 @@ const RoteirosHome: React.FC = () => {
         </div>
       ) : (
         <div className="space-y-4">
-          {creating ? (
+          {creating && importing ? (
+            <div className="bg-white p-6 rounded-[2rem] border shadow-sm space-y-4">
+              <div>
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Tipos das 3 dicas (dá para mudar item a item)</p>
+                <HintTypesPicker value={hintTypes} onChange={setHintTypes} />
+              </div>
+              <ImportRoteiroPanel hintTypes={hintTypes} onCancel={() => setImporting(false)} />
+            </div>
+          ) : creating ? (
             <div className="bg-white p-6 rounded-[2rem] border shadow-sm space-y-4">
               <input
                 value={title}
@@ -185,6 +195,11 @@ const RoteirosHome: React.FC = () => {
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Tipos das 3 dicas (dá para mudar item a item)</p>
                 <HintTypesPicker value={hintTypes} onChange={setHintTypes} />
               </div>
+              <button onClick={() => setImporting(true)} className="w-full flex items-center gap-2 p-3 rounded-xl bg-gray-50 border text-left hover:border-[#D4A017]">
+                <FileText size={16} className="text-[#D4A017] shrink-0" />
+                <span className="flex-1 font-bold text-sm text-[#003366]">Importar de PDF ou texto</span>
+                <span className="text-[10px] font-bold text-gray-400">lista de estruturas e seções</span>
+              </button>
               {models.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Ou comece de um modelo pronto (só o texto; as fotos são suas)</p>

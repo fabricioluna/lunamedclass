@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { DEFAULT_HINT_TYPES, newId, usedImageIds, type Roteiro, type RoteiroSection } from '../utils/roteiro';
 import { copySections, roteiroIndex, sectionsFromModel, type RoteiroModel } from '../utils/roteiroCopy';
+import { outlineToSections, type ImportedOutline } from '../utils/roteiroImport';
 import { ensureInMyBank, getImagesByIds, listMyImages } from './roteiroImagesService';
 
 // Roteiros de anatomia do aluno VIP (item 6.26, Fase 2). Toda lista filtra por ownerId no
@@ -140,3 +141,7 @@ export const duplicateRoteiro = async (source: Roteiro, uid: string): Promise<Ro
 
 export const createRoteiroFromModel = async (model: RoteiroModel, uid: string): Promise<Roteiro> =>
   createWithSections(uid, model.title, model.hintTypes, sectionsFromModel(model, uid));
+
+// Fase 5: roteiro importado (PDF/texto), já revisado pelo aluno.
+export const createRoteiroFromOutline = async (outline: ImportedOutline, uid: string, hintTypes: string[]): Promise<Roteiro> =>
+  createWithSections(uid, outline.title || 'Roteiro importado', hintTypes, outlineToSections(outline, uid, hintTypes));

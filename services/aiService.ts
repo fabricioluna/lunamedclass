@@ -18,7 +18,7 @@ export const setAiTrialSession = (sessionId: string | null) => {
 
 export class AiAccessError extends Error {}
 
-const aiHeaders = async (): Promise<Record<string, string>> => {
+export const aiHeaders = async (): Promise<Record<string, string>> => {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   const user = auth.currentUser;
   if (user) {
@@ -32,7 +32,7 @@ const aiHeaders = async (): Promise<Record<string, string>> => {
   return headers;
 };
 
-const accessErrorFrom = async (response: Response): Promise<AiAccessError> => {
+export const accessErrorFrom = async (response: Response): Promise<AiAccessError> => {
   const body = (await response.json().catch(() => null)) as { error?: string } | null;
   return new AiAccessError(body?.error || 'Este simulado com IA é exclusivo para usuários VIP.');
 };
