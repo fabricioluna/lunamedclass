@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import MarkLayer from '../../components/roteiro/MarkLayer';
 import {
-  DEFAULT_MARK_WIDTH, MARK_COLORS, flattenPoints, newId, pairPoints, simplifyStroke,
+  DEFAULT_MARK_WIDTH, MARK_COLORS, flattenPoints, newId, pairPoints, simplifyStroke, withoutUndefined,
   type Mark, type MarkKind,
 } from '../../utils/roteiro';
 import { isTextEntryTarget } from '../../utils/keyboard';
@@ -107,7 +107,8 @@ const MarkEditor: React.FC<Props> = ({ imageUrl, imageWidth, imageHeight, initia
   };
 
   const buildMark = (kind: MarkKind, start: Pt, end: Pt, stroke: Pt[], id = 'draft'): Mark => {
-    const base = { id, kind, color, dashed: kind === 'paint' ? undefined : dashed || undefined };
+    // Sem a chave quando não é tracejado: o Firestore recusa campo com valor undefined.
+    const base = { id, kind, color, ...(kind !== 'paint' && dashed ? { dashed: true } : {}) };
     if (kind === 'paint') return { ...base, points: flattenPoints(simplifyStroke(stroke)), width: paintWidth };
     if (kind === 'curve') {
       // Nasce reta, com o ponto de controle no meio: o aluno curva arrastando a alça.
@@ -184,7 +185,7 @@ const MarkEditor: React.FC<Props> = ({ imageUrl, imageWidth, imageHeight, initia
 
   const updateSelected = (patch: Partial<Mark>) => {
     if (!selected) return;
-    commit(marks.map((m) => (m.id === selected.id ? { ...m, ...patch } : m)));
+    commit(marks.map((m) => (m.id === selected.id ? withoutUndefined({ ...m, ...patch }) : m)));
   };
 
   const currentWidth = selected ? selected.width : tool === 'paint' ? paintWidth : lineWidth;
@@ -249,7 +250,7 @@ const MarkEditor: React.FC<Props> = ({ imageUrl, imageWidth, imageHeight, initia
             <input
               type="checkbox"
               checked={selected ? !!selected.dashed : dashed}
-              onChange={(e) => (selected ? updateSelected({ dashed: e.target.checked || undefined }) : setDashed(e.target.checked))}
+              onChange={(e) => (selected ? updateSelected({ dashed: e.target.checked }) : setDashed(e.target.checked))}
               className="accent-[#D4A017]"
             />
             Tracejado

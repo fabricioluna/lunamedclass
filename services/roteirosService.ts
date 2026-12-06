@@ -2,7 +2,7 @@ import { firestoreDB } from '../firebase';
 import {
   collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch,
 } from 'firebase/firestore';
-import { DEFAULT_HINT_TYPES, newId, usedImageIds, type Roteiro, type RoteiroSection } from '../utils/roteiro';
+import { DEFAULT_HINT_TYPES, newId, usedImageIds, withoutUndefined, type Roteiro, type RoteiroSection } from '../utils/roteiro';
 import { copySections, roteiroIndex, sectionsFromModel, type RoteiroModel } from '../utils/roteiroCopy';
 import { outlineToSections, type ImportedOutline } from '../utils/roteiroImport';
 import { ensureInMyBank, getImagesByIds, listMyImages } from './roteiroImagesService';
@@ -26,8 +26,8 @@ const toRoteiro = (id: string, data: Record<string, unknown>): Roteiro => ({
   updatedAt: Number(data.updatedAt ?? 0),
 });
 
-const roteiroData = ({ id: _id, ...rest }: Roteiro) => rest;
-const sectionData = ({ id: _id, ...rest }: RoteiroSection) => rest;
+const roteiroData = ({ id: _id, ...rest }: Roteiro) => withoutUndefined(rest);
+const sectionData = ({ id: _id, ...rest }: RoteiroSection) => withoutUndefined(rest);
 
 export const listMyRoteiros = async (uid: string): Promise<Roteiro[]> => {
   const snap = await getDocs(query(roteirosCollection, where('ownerId', '==', uid)));

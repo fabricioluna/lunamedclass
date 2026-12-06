@@ -257,14 +257,14 @@ service cloud.firestore {
     }
 
     // Compartilhar com a turma (Fase 4): turma = período do perfil (users/{uid}.periodId). O
-    // roteiro guarda sharedPeriodId; quem é VIP ativo do mesmo período lê roteiro e seções (só
+    // roteiro guarda sharedPeriodId; quem é VIP ativo (ou admin) do mesmo período lê roteiro e seções (só
     // leitura — para editar, duplica). O dono só compartilha com o período em que está.
     function myPeriodId() {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('periodId', '');
     }
 
     function sharedWithMyClass(data) {
-      return isVipActive()
+      return canAuthor()
         && data.get('sharedPeriodId', '') != ''
         && data.get('sharedPeriodId', '') == myPeriodId();
     }

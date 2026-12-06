@@ -158,3 +158,16 @@ export const fitWithin = (width: number, height: number, maxSide: number): { wid
   const scale = Math.min(1, maxSide / Math.max(width, height));
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 };
+
+// O Firestore recusa o documento INTEIRO se algum campo for undefined ("Unsupported field value:
+// undefined") — uma marcação mal formada travava o salvamento da seção toda. Tira essas chaves
+// em qualquer profundidade antes de gravar.
+export const withoutUndefined = <T>(value: T): T => {
+  if (Array.isArray(value)) return value.map((v) => withoutUndefined(v)) as T;
+  if (value && typeof value === 'object' && Object.getPrototypeOf(value) === Object.prototype) {
+    return Object.fromEntries(
+      Object.entries(value as Record<string, unknown>).filter(([, v]) => v !== undefined).map(([k, v]) => [k, withoutUndefined(v)])
+    ) as T;
+  }
+  return value;
+};

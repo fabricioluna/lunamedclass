@@ -600,6 +600,11 @@ await check('Turma: VIP do mesmo período lista os compartilhados da turma', asy
 await check('Turma: lista de compartilhados de OUTRO período é recusada', async () => {
   await assertFails(getDocs(query(collection(asStudentG, 'roteiros'), where('sharedPeriodId', '==', 'p2'))));
 });
+await check('Turma: admin (sem VIP) do mesmo período lista e lê', async () => {
+  await testEnv.withSecurityRulesDisabled((ctx) => setDoc(doc(ctx.firestore(), 'users', ADMIN_UID), { uid: ADMIN_UID, periodId: 'p1' }));
+  await assertSucceeds(getDocs(query(collection(asAdmin, 'roteiros'), where('sharedPeriodId', '==', 'p1'))));
+  await assertSucceeds(getDoc(doc(asAdmin, 'roteiros', 'rot_f', 'secoes', 's1')));
+});
 await check('Turma: VIP de outro período NÃO lê', async () => {
   await assertFails(getDoc(doc(asStudentH, 'roteiros', 'rot_f')));
   await assertFails(getDoc(doc(asStudentH, 'roteiros', 'rot_f', 'secoes', 's1')));
