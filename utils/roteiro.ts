@@ -50,6 +50,7 @@ export interface Roteiro {
   title: string;
   hintTypes: string[]; // tipos padrão das 3 dicas, ajustáveis item a item
   sections: { id: string; title: string }[]; // índice para a lista, na ordem
+  sharedPeriodId?: string; // Fase 4: período (turma) com quem está compartilhado; '' = ninguém
   createdAt: number;
   updatedAt: number;
 }
@@ -64,6 +65,10 @@ export interface RoteiroImage {
   hash: string;
   label: string;
   createdAt: number;
+  // Fase 4 — referência: foto de outro aluno usada sem copiar o arquivo (duplicar roteiro da
+  // turma, banco público). O arquivo continua na pasta de quem tirou (fileOwnerId).
+  sourceImageId?: string;
+  fileOwnerId?: string;
 }
 
 export const HINT_TYPE_OPTIONS = [

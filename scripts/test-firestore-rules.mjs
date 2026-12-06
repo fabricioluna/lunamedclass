@@ -551,11 +551,141 @@ await check('VIP NÃO troca o arquivo de uma imagem registrada', async () => {
 await check('VIP lista o próprio banco de imagens (query filtrada)', async () => {
   await assertSucceeds(getDocs(query(collection(asStudentA, 'roteiroImagens'), where('ownerId', '==', STUDENT_A))));
 });
-await check('Outro aluno NÃO lê imagem alheia', async () => {
-  await assertFails(getDoc(doc(asStudentB, 'roteiroImagens', 'img_a')));
+await check('Aluno comum NÃO lê imagem alheia (VIP lê por id desde a Fase 4)', async () => {
+  await assertFails(getDoc(doc(asStudentC, 'roteiroImagens', 'img_a')));
 });
 await check('Admin cria roteiro (para montar modelos e testar)', async () => {
   await assertSucceeds(setDoc(doc(asAdmin, 'roteiros', 'rot_admin'), roteiro(ADMIN_UID)));
+});
+
+// === ROTEIROS — FASE 4: turma, referências de foto, banco público, modelos ===
+// F e G: VIP do período p1; H: VIP do p2; C: p1 sem VIP; E: VIP vencido.
+const STUDENT_F = 'student_f_uid';
+const STUDENT_G = 'student_g_uid';
+const STUDENT_H = 'student_h_uid';
+const asStudentF = testEnv.authenticatedContext(STUDENT_F).firestore();
+const asStudentG = testEnv.authenticatedContext(STUDENT_G).firestore();
+const asStudentH = testEnv.authenticatedContext(STUDENT_H).firestore();
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  const future = new Date(Date.now() + 86_400_000);
+  for (const [uid, periodId] of [[STUDENT_F, 'p1'], [STUDENT_G, 'p1'], [STUDENT_H, 'p2']]) {
+    await setDoc(doc(db, 'users', uid), { uid, role: 'student', periodId });
+    await setDoc(doc(db, 'vip', uid), { validUntil: future });
+  }
+  await setDoc(doc(db, 'users', STUDENT_E), { uid: STUDENT_E, role: 'student', periodId: 'p1' });
+  await setDoc(doc(db, 'roteiros', 'rot_f'), { ...roteiro(STUDENT_F) });
+  await setDoc(doc(db, 'roteiros', 'rot_f', 'secoes', 's1'), secao(STUDENT_F));
+  await setDoc(doc(db, 'roteiroImagens', 'img_f'), imagem(STUDENT_F));
+  await setDoc(doc(db, 'roteiroImagens', 'img_h'), imagem(STUDENT_H));
+});
+const shareAs = (db, period) => updateDoc(doc(db, 'roteiros', 'rot_f'), { sharedPeriodId: period });
+
+await check('Turma: roteiro NÃO compartilhado não é lido pelo colega do mesmo período', async () => {
+  await assertFails(getDoc(doc(asStudentG, 'roteiros', 'rot_f')));
+});
+await check('Turma: dono NÃO compartilha com período que não é o dele', async () => {
+  await assertFails(shareAs(asStudentF, 'p2'));
+});
+await check('Turma: dono compartilha com o próprio período', async () => {
+  await assertSucceeds(shareAs(asStudentF, 'p1'));
+});
+await check('Turma: VIP do mesmo período lê o roteiro e as seções', async () => {
+  await assertSucceeds(getDoc(doc(asStudentG, 'roteiros', 'rot_f')));
+  await assertSucceeds(getDocs(query(collection(asStudentG, 'roteiros', 'rot_f', 'secoes'), where('ownerId', '==', STUDENT_F))));
+});
+await check('Turma: VIP do mesmo período lista os compartilhados da turma', async () => {
+  await assertSucceeds(getDocs(query(collection(asStudentG, 'roteiros'), where('sharedPeriodId', '==', 'p1'))));
+});
+await check('Turma: lista de compartilhados de OUTRO período é recusada', async () => {
+  await assertFails(getDocs(query(collection(asStudentG, 'roteiros'), where('sharedPeriodId', '==', 'p2'))));
+});
+await check('Turma: VIP de outro período NÃO lê', async () => {
+  await assertFails(getDoc(doc(asStudentH, 'roteiros', 'rot_f')));
+  await assertFails(getDoc(doc(asStudentH, 'roteiros', 'rot_f', 'secoes', 's1')));
+});
+await check('Turma: aluno comum do mesmo período NÃO lê (só VIP)', async () => {
+  await assertFails(getDoc(doc(asStudentC, 'roteiros', 'rot_f')));
+});
+await check('Turma: VIP vencido do mesmo período NÃO lê', async () => {
+  await assertFails(getDoc(doc(asStudentE, 'roteiros', 'rot_f')));
+});
+await check('Turma: colega NÃO edita o roteiro compartilhado', async () => {
+  await assertFails(updateDoc(doc(asStudentG, 'roteiros', 'rot_f'), { title: 'Meu agora' }));
+  await assertFails(setDoc(doc(asStudentG, 'roteiros', 'rot_f', 'secoes', 's1'), secao(STUDENT_G)));
+});
+await check('Turma: dono que trocou de período continua editando (mantém o valor antigo)', async () => {
+  await testEnv.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users', STUDENT_F), { periodId: 'p2' }));
+  await assertSucceeds(updateDoc(doc(asStudentF, 'roteiros', 'rot_f'), { title: 'Renomeado' }));
+  await testEnv.withSecurityRulesDisabled((ctx) => updateDoc(doc(ctx.firestore(), 'users', STUDENT_F), { periodId: 'p1' }));
+});
+
+await check('Foto: qualquer VIP lê o registro de foto por id (como o Storage)', async () => {
+  await assertSucceeds(getDoc(doc(asStudentG, 'roteiroImagens', 'img_f')));
+});
+await check('Foto: aluno comum NÃO lê registro de foto alheio', async () => {
+  await assertFails(getDoc(doc(asStudentC, 'roteiroImagens', 'img_f')));
+});
+const referencia = (ownerId, source, fileOwnerId) => ({
+  ...imagem(ownerId, `roteiros/${fileOwnerId}/foto1.webp`), sourceImageId: source, fileOwnerId,
+});
+await check('Foto: VIP cria referência a foto existente (sem copiar o arquivo)', async () => {
+  await assertSucceeds(setDoc(doc(asStudentG, 'roteiroImagens', 'ref_g'), referencia(STUDENT_G, 'img_f', STUDENT_F)));
+});
+await check('Foto: referência com caminho diferente do registro de origem é recusada', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroImagens', 'ref_x'), {
+    ...referencia(STUDENT_G, 'img_f', STUDENT_F), storagePath: `roteiros/${STUDENT_F}/outra.webp`,
+  }));
+});
+await check('Foto: referência a registro inexistente é recusada', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroImagens', 'ref_y'), referencia(STUDENT_G, 'nao_existe', STUDENT_F)));
+});
+await check('Foto: foto própria NÃO pode vir marcada como referência falsa', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroImagens', 'ref_z'), { ...imagem(STUDENT_G), fileOwnerId: STUDENT_F }));
+});
+await check('Foto: aluno comum NÃO cria referência', async () => {
+  await assertFails(setDoc(doc(asStudentC, 'roteiroImagens', 'ref_c'), referencia(STUDENT_C, 'img_f', STUDENT_F)));
+});
+await check('Foto: dono do arquivo lista quem usa a foto dele', async () => {
+  await assertSucceeds(getDocs(query(collection(asStudentF, 'roteiroImagens'), where('fileOwnerId', '==', STUDENT_F))));
+});
+await check('Foto: referência NÃO troca de arquivo depois de criada', async () => {
+  await assertFails(updateDoc(doc(asStudentG, 'roteiroImagens', 'ref_g'), { fileOwnerId: STUDENT_H }));
+});
+
+const entrada = (ownerId, imageId, extra = {}) => ({
+  ownerId, imageId, storagePath: `roteiros/${ownerId}/foto1.webp`, width: 1600, height: 1200,
+  answer: 'Acetábulo', roteiroId: 'rot_f', roteiroTitle: 'Membro inferior', sectionTitle: 'Pelve', createdAt: 0, ...extra,
+});
+await check('Banco público: VIP compartilha foto própria', async () => {
+  await assertSucceeds(setDoc(doc(asStudentF, 'roteiroBanco', 'img_f_item1'), entrada(STUDENT_F, 'img_f')));
+});
+await check('Banco público: NÃO compartilha foto de outro aluno (referência)', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroBanco', 'ref_g_item1'), { ...entrada(STUDENT_G, 'ref_g'), storagePath: `roteiros/${STUDENT_F}/foto1.webp` }));
+});
+await check('Banco público: NÃO publica foto alheia em nome próprio', async () => {
+  await assertFails(setDoc(doc(asStudentG, 'roteiroBanco', 'img_h_x'), { ...entrada(STUDENT_G, 'img_h') }));
+});
+await check('Banco público: campo extra é recusado', async () => {
+  await assertFails(setDoc(doc(asStudentF, 'roteiroBanco', 'img_f_item2'), entrada(STUDENT_F, 'img_f', { marks: [] })));
+});
+await check('Banco público: VIP de qualquer período lê; aluno comum NÃO', async () => {
+  await assertSucceeds(getDocs(collection(asStudentH, 'roteiroBanco')));
+  await assertFails(getDocs(collection(asStudentC, 'roteiroBanco')));
+});
+await check('Banco público: outro VIP NÃO remove; admin remove', async () => {
+  await assertFails(deleteDoc(doc(asStudentG, 'roteiroBanco', 'img_f_item1')));
+  await assertSucceeds(deleteDoc(doc(asAdmin, 'roteiroBanco', 'img_f_item1')));
+});
+
+await check('Modelos: só admin publica', async () => {
+  await assertFails(setDoc(doc(asStudentF, 'roteiroModelos', 'm1'), { title: 'Pelve', sections: [] }));
+  await assertSucceeds(setDoc(doc(asAdmin, 'roteiroModelos', 'm1'), { title: 'Pelve', sections: [] }));
+});
+await check('Modelos: VIP lê; aluno comum e visitante NÃO', async () => {
+  await assertSucceeds(getDocs(collection(asStudentF, 'roteiroModelos')));
+  await assertFails(getDocs(collection(asStudentC, 'roteiroModelos')));
+  await assertFails(getDocs(collection(asAnon, 'roteiroModelos')));
 });
 
 await testEnv.cleanup();

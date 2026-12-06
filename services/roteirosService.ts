@@ -2,7 +2,9 @@ import { firestoreDB } from '../firebase';
 import {
   collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch,
 } from 'firebase/firestore';
-import { DEFAULT_HINT_TYPES, newId, type Roteiro, type RoteiroSection } from '../utils/roteiro';
+import { DEFAULT_HINT_TYPES, newId, usedImageIds, type Roteiro, type RoteiroSection } from '../utils/roteiro';
+import { copySections, roteiroIndex, sectionsFromModel, type RoteiroModel } from '../utils/roteiroCopy';
+import { ensureInMyBank, getImagesByIds, listMyImages } from './roteiroImagesService';
 
 // Roteiros de anatomia do aluno VIP (item 6.26, Fase 2). Toda lista filtra por ownerId no
 // servidor (regra 3 do CLAUDE.md) — firestore.rules recusa lista sem esse filtro.
@@ -18,6 +20,7 @@ const toRoteiro = (id: string, data: Record<string, unknown>): Roteiro => ({
   title: String(data.title ?? ''),
   hintTypes: Array.isArray(data.hintTypes) ? (data.hintTypes as string[]) : DEFAULT_HINT_TYPES,
   sections: Array.isArray(data.sections) ? (data.sections as Roteiro['sections']) : [],
+  sharedPeriodId: String(data.sharedPeriodId ?? ''),
   createdAt: Number(data.createdAt ?? 0),
   updatedAt: Number(data.updatedAt ?? 0),
 });
@@ -37,7 +40,7 @@ export const getRoteiro = async (id: string): Promise<Roteiro | null> => {
 
 export const createRoteiro = async (uid: string, title: string, hintTypes: string[]): Promise<Roteiro> => {
   const now = Date.now();
-  const roteiro: Roteiro = { id: doc(roteirosCollection).id, ownerId: uid, title, hintTypes, sections: [], createdAt: now, updatedAt: now };
+  const roteiro: Roteiro = { id: doc(roteirosCollection).id, ownerId: uid, title, hintTypes, sections: [], sharedPeriodId: '', createdAt: now, updatedAt: now };
   await setDoc(roteiroRef(roteiro.id), roteiroData(roteiro));
   return roteiro;
 };
@@ -96,3 +99,44 @@ export const listAllMySections = async (uid: string): Promise<RoteiroSection[]> 
   const all = await Promise.all(roteiros.map((r) => listSections(r)));
   return all.flat();
 };
+
+// === Fase 4: turma, duplicar, modelo ===
+
+// Roteiros que colegas VIP do mesmo período compartilharam (inclui os próprios compartilhados).
+export const listSharedWithPeriod = async (periodId: string): Promise<Roteiro[]> => {
+  if (!periodId) return [];
+  const snap = await getDocs(query(roteirosCollection, where('sharedPeriodId', '==', periodId)));
+  return snap.docs.map((d) => toRoteiro(d.id, d.data())).sort((a, b) => b.updatedAt - a.updatedAt);
+};
+
+// Roteiro e todas as seções num batch só: nunca fica roteiro pela metade.
+const createWithSections = async (uid: string, title: string, hintTypes: string[], sections: RoteiroSection[]): Promise<Roteiro> => {
+  const now = Date.now();
+  const roteiro: Roteiro = {
+    id: doc(roteirosCollection).id, ownerId: uid, title, hintTypes,
+    sections: roteiroIndex(sections), sharedPeriodId: '', createdAt: now, updatedAt: now,
+  };
+  const batch = writeBatch(firestoreDB);
+  batch.set(roteiroRef(roteiro.id), roteiroData(roteiro));
+  sections.forEach((s) => batch.set(sectionRef(roteiro.id, s.id), sectionData(s)));
+  await batch.commit();
+  return roteiro;
+};
+
+// Duplicar para mim: o texto e as marcações são copiados; as fotos NÃO (o arquivo é o mesmo) —
+// cada foto vira uma referência no meu banco, ou reaproveita a que eu já tenho.
+export const duplicateRoteiro = async (source: Roteiro, uid: string): Promise<Roteiro> => {
+  const sections = await listSections(source);
+  const [sourceImages, mine] = await Promise.all([getImagesByIds([...usedImageIds(sections)]), listMyImages(uid)]);
+  const imageIdMap = new Map<string, string>();
+  for (const image of sourceImages) {
+    const own = await ensureInMyBank(uid, image, mine);
+    mine.push(own);
+    imageIdMap.set(image.id, own.id);
+  }
+  const copies = copySections(sections, uid, imageIdMap);
+  return createWithSections(uid, `${source.title} (cópia)`.slice(0, 80), source.hintTypes, copies);
+};
+
+export const createRoteiroFromModel = async (model: RoteiroModel, uid: string): Promise<Roteiro> =>
+  createWithSections(uid, model.title, model.hintTypes, sectionsFromModel(model, uid));

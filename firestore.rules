@@ -256,27 +256,95 @@ service cloud.firestore {
       return isSignedIn() && request.resource.data.ownerId == request.auth.uid;
     }
 
+    // Compartilhar com a turma (Fase 4): turma = período do perfil (users/{uid}.periodId). O
+    // roteiro guarda sharedPeriodId; quem é VIP ativo do mesmo período lê roteiro e seções (só
+    // leitura — para editar, duplica). O dono só compartilha com o período em que está.
+    function myPeriodId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('periodId', '');
+    }
+
+    function sharedWithMyClass(data) {
+      return isVipActive()
+        && data.get('sharedPeriodId', '') != ''
+        && data.get('sharedPeriodId', '') == myPeriodId();
+    }
+
+    // Mudar o compartilhamento: desligar ('') ou ligar para o próprio período. Manter o valor
+    // antigo é livre (o dono que trocou de período continua editando o roteiro).
+    function shareFieldOk() {
+      let next = request.resource.data.get('sharedPeriodId', '');
+      let old = resource == null ? '' : resource.data.get('sharedPeriodId', '');
+      return next == '' || next == old || next == myPeriodId();
+    }
+
     match /roteiros/{roteiroId} {
-      allow read, delete: if ownsExisting();
-      allow create: if canAuthor() && ownsIncoming();
-      allow update: if canAuthor() && ownsExisting() && ownsIncoming();
+      allow read: if ownsExisting() || sharedWithMyClass(resource.data);
+      allow delete: if ownsExisting();
+      allow create: if canAuthor() && ownsIncoming() && shareFieldOk();
+      allow update: if canAuthor() && ownsExisting() && ownsIncoming() && shareFieldOk();
 
       // Uma seção por documento (Pelve, Coxa...): o app só carrega a seção aberta e nenhuma
       // chega perto do limite de 1 MB. ownerId repetido aqui para a regra não precisar ler o pai.
       match /secoes/{secaoId} {
-        allow read, delete: if ownsExisting();
+        allow read: if ownsExisting()
+          || sharedWithMyClass(get(/databases/$(database)/documents/roteiros/$(roteiroId)).data);
+        allow delete: if ownsExisting();
         allow create: if canAuthor() && ownsIncoming();
         allow update: if canAuthor() && ownsExisting() && ownsIncoming();
       }
     }
 
     // "Meu banco" de imagens: metadados da foto (o arquivo fica no Storage em roteiros/{uid}/).
+    // Referência (Fase 4): foto de outro aluno reaproveitada sem copiar o arquivo (duplicar
+    // roteiro da turma, banco público). O registro é do aluno, o arquivo continua na pasta de
+    // quem tirou (fileOwnerId) e precisa ser o mesmo de um registro que já existe.
+    function imageReferenceOk() {
+      let data = request.resource.data;
+      return data.get('sourceImageId', '') is string
+        && data.get('sourceImageId', '') != ''
+        && data.fileOwnerId is string
+        && data.storagePath.matches('roteiros/' + data.fileOwnerId + '/[^/]+')
+        && exists(/databases/$(database)/documents/roteiroImagens/$(data.sourceImageId))
+        && get(/databases/$(database)/documents/roteiroImagens/$(data.sourceImageId)).data.storagePath == data.storagePath;
+    }
+
     match /roteiroImagens/{imageId} {
-      allow read, delete: if ownsExisting();
+      // get por id: qualquer VIP (mesmo critério do Storage, "basta ser VIP") — é como o roteiro
+      // da turma acha as fotos. Lista: só as próprias, ou as referências a arquivos seus (para
+      // não apagar arquivo que outro aluno ainda usa).
+      allow get: if ownsExisting() || canAuthor();
+      allow list: if ownsExisting()
+        || (isSignedIn() && resource.data.get('fileOwnerId', '') == request.auth.uid);
+      allow delete: if ownsExisting();
       allow create: if canAuthor() && ownsIncoming()
-        && request.resource.data.storagePath.matches('roteiros/' + request.auth.uid + '/[^/]+');
+        && (
+          (request.resource.data.storagePath.matches('roteiros/' + request.auth.uid + '/[^/]+')
+            && !request.resource.data.keys().hasAny(['sourceImageId', 'fileOwnerId']))
+          || imageReferenceOk()
+        );
       allow update: if canAuthor() && ownsExisting() && ownsIncoming()
-        && request.resource.data.storagePath == resource.data.storagePath;
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['storagePath', 'sourceImageId', 'fileOwnerId']);
+    }
+
+    // Banco público de fotos (Fase 4): o aluno escolhe, item a item, compartilhar a foto (sem as
+    // marcações) catalogada pelo nome da estrutura e do roteiro. Só foto tirada por ele (arquivo
+    // na própria pasta). VIP lê; dono ou admin removem. Sem update: compartilhar de novo recria.
+    match /roteiroBanco/{entryId} {
+      allow read: if canAuthor() || ownsExisting();
+      allow delete: if ownsExisting() || isAdmin();
+      allow create: if canAuthor() && ownsIncoming()
+        && request.resource.data.keys().hasOnly(['ownerId', 'imageId', 'storagePath', 'width', 'height', 'answer', 'roteiroId', 'roteiroTitle', 'sectionTitle', 'createdAt'])
+        && request.resource.data.answer is string && request.resource.data.answer.size() <= 120
+        && request.resource.data.storagePath.matches('roteiros/' + request.auth.uid + '/[^/]+')
+        && get(/databases/$(database)/documents/roteiroImagens/$(request.resource.data.imageId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/roteiroImagens/$(request.resource.data.imageId)).data.storagePath == request.resource.data.storagePath;
+    }
+
+    // Modelos de roteiro do admin (Fase 4): só texto (seções, itens, dicas), sem fotos. VIP lê
+    // para começar um roteiro a partir dele.
+    match /roteiroModelos/{modelId} {
+      allow read: if canAuthor();
+      allow write: if isAdmin();
     }
 
     // Pesquisa institucional: link público, sem login (D6). Só cria, nunca sobrescreve; só

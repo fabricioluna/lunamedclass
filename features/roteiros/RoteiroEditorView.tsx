@@ -2,13 +2,16 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   Plus, Trash2, Loader2, ImagePlus, PenLine, X, ChevronUp, ChevronDown, Check, AlertTriangle, ArrowLeft,
-  Layers, Brain,
+  Layers, Brain, Users, Globe2, BookCopy,
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   addSection, deleteSection, getRoteiro, listSections, saveRoteiro, saveSection,
 } from '../../services/roteirosService';
 import { listMyImages } from '../../services/roteiroImagesService';
+import { listMyBankEntries, removeFromPublicBank, shareToPublicBank } from '../../services/roteiroBankService';
+import { publishRoteiroModel } from '../../services/roteiroModelsService';
+import { countModelItems, modelFromRoteiro, publicBankEntryId } from '../../utils/roteiroCopy';
 import {
   emptyItem, estimateBytes, SECTION_SAFE_BYTES,
   type Mark, type Roteiro, type RoteiroImage as RoteiroImageRecord, type RoteiroItem, type RoteiroSection,
@@ -53,7 +56,7 @@ const RoteiroThumb: React.FC<{ image: RoteiroImageRecord; marks: Mark[] }> = ({ 
 const RoteiroEditor: React.FC = () => {
   const { roteiroId } = useParams();
   const navigate = useNavigate();
-  const { currentUser } = useAuth();
+  const { currentUser, userProfile, isAdmin } = useAuth();
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
   const [sections, setSections] = useState<RoteiroSection[]>([]);
   const [images, setImages] = useState<Map<string, RoteiroImageRecord>>(new Map());
@@ -63,6 +66,7 @@ const RoteiroEditor: React.FC = () => {
   const [picker, setPicker] = useState<{ itemId: string } | null>(null);
   const [marking, setMarking] = useState<{ itemId: string; imageIndex: number } | null>(null);
   const [newSectionTitle, setNewSectionTitle] = useState('');
+  const [bankEntries, setBankEntries] = useState<Set<string>>(new Set());
 
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const pendingTasks = useRef(new Map<string, () => Promise<unknown>>());
@@ -73,7 +77,12 @@ const RoteiroEditor: React.FC = () => {
       try {
         const r = await getRoteiro(roteiroId);
         if (!r) { setLoadError('Roteiro não encontrado.'); return; }
-        const [secs, imgs] = await Promise.all([listSections(r), listMyImages(currentUser.uid)]);
+        // Roteiro da turma (Fase 4): colega só estuda e duplica; edição é do dono.
+        if (r.ownerId !== currentUser.uid) { navigate(`/roteiros/${r.id}/estudar`, { replace: true }); return; }
+        const [secs, imgs, entries] = await Promise.all([
+          listSections(r), listMyImages(currentUser.uid), listMyBankEntries(currentUser.uid, r.id).catch(() => []),
+        ]);
+        setBankEntries(new Set(entries.map((e) => e.id)));
         setRoteiro(r);
         setSections(secs);
         setActiveId(secs[0]?.id ?? null);
@@ -83,7 +92,7 @@ const RoteiroEditor: React.FC = () => {
         setLoadError('Não foi possível abrir o roteiro.');
       }
     })();
-  }, [roteiroId, currentUser]);
+  }, [roteiroId, currentUser, navigate]);
 
   // Sair da página (voltar, trocar de tela) grava na hora o que ainda estava esperando o atraso.
   // Fechar a aba com algo pendente pede confirmação ao navegador.
@@ -169,6 +178,69 @@ const RoteiroEditor: React.FC = () => {
   const updateItem = (sectionId: string, itemId: string, change: (i: RoteiroItem) => RoteiroItem) =>
     updateSection(sectionId, (s) => ({ ...s, items: s.items.map((i) => (i.id === itemId ? change(i) : i)) }));
 
+  const myPeriodId = userProfile?.periodId ?? '';
+  const shared = !!roteiro?.sharedPeriodId;
+  const toggleShare = () => {
+    if (!roteiro) return;
+    if (shared) { updateRoteiro({ sharedPeriodId: '' }); return; }
+    if (!myPeriodId) { alert('Escolha o seu período no topo da página antes de compartilhar com a turma.'); return; }
+    if (!confirm('Compartilhar este roteiro com os alunos VIP do seu período? Eles poderão estudar e fazer uma cópia, mas não editar o seu.')) return;
+    updateRoteiro({ sharedPeriodId: myPeriodId });
+  };
+
+  // Banco público: a foto (sem marcações) fica catalogada pelo nome do item, por escolha do dono.
+  const togglePublicBank = async (section: RoteiroSection, item: RoteiroItem, image: RoteiroImageRecord) => {
+    if (!roteiro || !currentUser) return;
+    const entryId = publicBankEntryId(image.id, item.id);
+    try {
+      if (bankEntries.has(entryId)) {
+        await removeFromPublicBank(entryId);
+        setBankEntries((prev) => { const next = new Set(prev); next.delete(entryId); return next; });
+        return;
+      }
+      if (!item.answer.trim()) { alert('Escreva o nome da estrutura antes de compartilhar a foto.'); return; }
+      if (!confirm(`Compartilhar esta foto no banco público como "${item.answer.trim()}"? Todos os alunos VIP poderão usá-la (sem as suas marcações).`)) return;
+      await shareToPublicBank({
+        id: entryId, ownerId: currentUser.uid, imageId: image.id, storagePath: image.storagePath,
+        width: image.width, height: image.height, answer: item.answer.trim().slice(0, 120),
+        roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(), createdAt: Date.now(),
+      });
+      setBankEntries((prev) => new Set(prev).add(entryId));
+    } catch (err) {
+      console.error('Erro no banco público:', err);
+      alert('Não foi possível atualizar o banco público agora.');
+    }
+  };
+
+  // Foto que sai do item (ou item apagado) sai também do banco público.
+  const unpublish = (item: RoteiroItem, imageIds: string[]) => {
+    imageIds.map((id) => publicBankEntryId(id, item.id)).filter((id) => bankEntries.has(id)).forEach((entryId) => {
+      removeFromPublicBank(entryId)
+        .then(() => setBankEntries((prev) => { const next = new Set(prev); next.delete(entryId); return next; }))
+        .catch((err) => console.error('Erro ao tirar foto do banco público:', err));
+    });
+  };
+
+  const removeItemImage = (section: RoteiroSection, item: RoteiroItem, imageIndex: number) => {
+    const ref = item.images[imageIndex];
+    if (ref) unpublish(item, [ref.imageId]);
+    updateItem(section.id, item.id, (i) => ({ ...i, images: i.images.filter((_, k) => k !== imageIndex) }));
+  };
+
+  const handlePublishModel = async () => {
+    if (!roteiro) return;
+    const model = modelFromRoteiro(roteiro, sections, Date.now());
+    if (!confirm(`Publicar "${model.title}" como modelo (${countModelItems(model)} itens, só texto, sem fotos)? Se já existir, será atualizado.`)) return;
+    try {
+      await flushPending();
+      await publishRoteiroModel(model);
+      alert('Modelo publicado. Os alunos VIP já podem começar um roteiro a partir dele.');
+    } catch (err) {
+      console.error('Erro ao publicar modelo:', err);
+      alert('Não foi possível publicar o modelo agora.');
+    }
+  };
+
   const handleAddSection = async () => {
     if (!roteiro || !newSectionTitle.trim()) return;
     try {
@@ -247,7 +319,24 @@ const RoteiroEditor: React.FC = () => {
         >
           <Brain size={16} /> Flashcards
         </button>
+        <button
+          onClick={toggleShare}
+          title="Alunos VIP do seu período podem estudar e copiar (não editam o seu)"
+          className={`flex items-center gap-2 px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest border-2 ${shared ? 'bg-green-50 border-green-500 text-green-700' : 'bg-white border-gray-200 text-[#003366] hover:border-[#D4A017]'}`}
+        >
+          <Users size={16} /> {shared ? 'Compartilhado com a turma' : 'Compartilhar com a turma'}
+        </button>
+        {isAdmin && (
+          <button onClick={handlePublishModel} className="flex items-center gap-2 px-5 py-3 rounded-xl bg-white border-2 border-gray-200 text-[#003366] text-[10px] font-black uppercase tracking-widest hover:border-[#D4A017]">
+            <BookCopy size={16} /> Publicar como modelo
+          </button>
+        )}
       </div>
+      {shared && roteiro.sharedPeriodId !== myPeriodId && (
+        <p className="text-xs font-bold text-amber-800 bg-amber-50 rounded-xl p-3">
+          Este roteiro continua compartilhado com o período em que você estava. Desligue e ligue de novo para compartilhar com o período atual.
+        </p>
+      )}
 
       <details className="bg-white rounded-2xl border p-4">
         <summary className="text-[10px] font-black uppercase tracking-widest text-gray-500 cursor-pointer">Tipos padrão das 3 dicas: {roteiro.hintTypes.filter(Boolean).join(' · ')}</summary>
@@ -348,7 +437,11 @@ const RoteiroEditor: React.FC = () => {
                   ><ChevronDown size={16} /></button>
                 </div>
                 <button
-                  onClick={() => { if (confirm('Apagar este item?')) updateSection(active.id, (s) => ({ ...s, items: s.items.filter((i) => i.id !== item.id) })); }}
+                  onClick={() => {
+                    if (!confirm('Apagar este item?')) return;
+                    unpublish(item, item.images.map((ref) => ref.imageId));
+                    updateSection(active.id, (s) => ({ ...s, items: s.items.filter((i) => i.id !== item.id) }));
+                  }}
                   className="p-2 text-gray-300 hover:text-red-500"
                   title="Apagar item"
                 ><Trash2 size={16} /></button>
@@ -380,6 +473,7 @@ const RoteiroEditor: React.FC = () => {
               <div className="flex flex-wrap gap-3">
                 {item.images.map((ref, imageIndex) => {
                   const record = images.get(ref.imageId);
+                  const inPublicBank = bankEntries.has(publicBankEntryId(ref.imageId, item.id));
                   return (
                     <div key={`${ref.imageId}-${imageIndex}`} className="w-40 rounded-xl border overflow-hidden bg-black">
                       <div className="relative aspect-[4/3]">
@@ -397,8 +491,15 @@ const RoteiroEditor: React.FC = () => {
                         >
                           <PenLine size={12} /> Marcar ({ref.marks.length})
                         </button>
+                        {record && !record.fileOwnerId && (
+                          <button
+                            onClick={() => togglePublicBank(active, item, record)}
+                            className={`px-2 ${inPublicBank ? 'text-green-600' : 'text-gray-300 hover:text-[#003366]'}`}
+                            title={inPublicBank ? 'No banco público — clique para tirar' : 'Compartilhar no banco público'}
+                          ><Globe2 size={14} /></button>
+                        )}
                         <button
-                          onClick={() => updateItem(active.id, item.id, (i) => ({ ...i, images: i.images.filter((_, k) => k !== imageIndex) }))}
+                          onClick={() => removeItemImage(active, item, imageIndex)}
                           className="px-2 text-gray-300 hover:text-red-500"
                           title="Tirar a foto deste item (continua no banco)"
                         ><X size={14} /></button>

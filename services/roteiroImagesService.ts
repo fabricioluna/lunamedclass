@@ -1,6 +1,7 @@
 import { firestoreDB } from '../firebase';
-import { collection, deleteDoc, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import type { RoteiroImage } from '../utils/roteiro';
+import { findOwnEquivalent } from '../utils/roteiroCopy';
 import type { CompressedImage } from '../utils/imageCompression';
 import { deleteAt, getBlobAt, uploadBlobAt } from './storageService';
 
@@ -19,6 +20,7 @@ const toImage = (id: string, data: Record<string, unknown>): RoteiroImage => ({
   hash: String(data.hash ?? ''),
   label: String(data.label ?? ''),
   createdAt: Number(data.createdAt ?? 0),
+  ...(data.sourceImageId ? { sourceImageId: String(data.sourceImageId), fileOwnerId: String(data.fileOwnerId ?? '') } : {}),
 });
 
 export const listMyImages = async (uid: string): Promise<RoteiroImage[]> => {
@@ -63,10 +65,55 @@ export const renameImage = async (imageId: string, label: string) => {
   await updateDoc(doc(imagesCollection, imageId), { label: label.trim() });
 };
 
-export const deleteImage = async (image: RoteiroImage) => {
+// Apagar do banco: o registro sai sempre. O arquivo só é apagado se for meu (não referência) e
+// nenhum outro aluno o usa por referência (duplicou meu roteiro ou pegou do banco público) — nesse
+// caso o arquivo fica, e as entradas do banco público dessa foto saem.
+export const deleteImage = async (image: RoteiroImage): Promise<{ fileKept: boolean }> => {
   await deleteDoc(doc(imagesCollection, image.id));
+  if (image.fileOwnerId) return { fileKept: true };
+  const [references] = await Promise.all([
+    getDocs(query(imagesCollection, where('fileOwnerId', '==', image.ownerId), where('storagePath', '==', image.storagePath))),
+    removeBankEntriesForImage(image.ownerId, image.id),
+  ]);
+  if (!references.empty) return { fileKept: true };
   await deleteAt(image.storagePath);
   forgetObjectUrl(image.storagePath);
+  return { fileKept: false };
+};
+
+const removeBankEntriesForImage = async (uid: string, imageId: string) => {
+  const snap = await getDocs(query(collection(firestoreDB, 'roteiroBanco'), where('ownerId', '==', uid), where('imageId', '==', imageId)));
+  await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+};
+
+// Fase 4: fotos de um roteiro de outro aluno (a regra deixa VIP ler registro por id).
+export const getImagesByIds = async (ids: string[]): Promise<RoteiroImage[]> => {
+  const snaps = await Promise.all(ids.map((id) => getDoc(doc(imagesCollection, id)).catch(() => null)));
+  return snaps.flatMap((snap) => (snap?.exists() ? [toImage(snap.id, snap.data())] : []));
+};
+
+// Põe no meu banco uma foto de outro aluno sem copiar o arquivo (referência). Se eu já tenho a
+// mesma foto, usa a minha.
+export const ensureInMyBank = async (uid: string, source: RoteiroImage, mine: RoteiroImage[]): Promise<RoteiroImage> => {
+  const own = source.ownerId === uid ? source : findOwnEquivalent(source, mine);
+  if (own) return own;
+  const id = doc(imagesCollection).id;
+  const record: RoteiroImage = {
+    id,
+    ownerId: uid,
+    storagePath: source.storagePath,
+    width: source.width,
+    height: source.height,
+    sizeBytes: source.sizeBytes,
+    hash: source.hash,
+    label: source.label,
+    createdAt: Date.now(),
+    sourceImageId: source.id,
+    fileOwnerId: source.fileOwnerId || source.ownerId,
+  };
+  const { id: _id, ...data } = record;
+  await setDoc(doc(imagesCollection, id), data);
+  return record;
 };
 
 // Cache das fotos baixadas nesta aba (blob → URL local): trocar de item não baixa de novo.

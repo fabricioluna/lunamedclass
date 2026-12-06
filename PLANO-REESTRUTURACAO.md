@@ -2525,6 +2525,50 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     celular — proporção exata e seta acertando o ponto.
   - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 470 ✅, `build` ✅. Sem regra nova.
 
+  🛠️ **Fase 4 implementada em 2026-12-06** (branch `feat/vip-fase4-compartilhar`, em cima da
+  Fase 3, **não publicada**; regras novas):
+  - **Turma:** botão "Compartilhar com a turma" no editor grava `sharedPeriodId` = período do
+    dono (a regra só aceita o próprio período ou desligar; dono que trocou de período continua
+    editando e vê aviso). VIP ativo do mesmo período lê roteiro e seções (regra
+    `sharedWithMyClass`, que lê `users/{uid}.periodId`); aluno comum, VIP vencido e outro
+    período não. Aba **"Da minha turma"** em `/roteiros`; o colega abre direto o estudo
+    (o editor redireciona quem não é dono) e tem **"Duplicar para mim"**.
+  - **Fotos sem duplicar arquivo:** registro de referência em `roteiroImagens`
+    (`sourceImageId` + `fileOwnerId`; a regra exige que o caminho seja o mesmo de um registro
+    existente). VIP lê registro de foto por id (mesmo critério do Storage). Apagar foto do
+    banco: o arquivo só é apagado se nenhum outro aluno o usa (consulta por `fileOwnerId`);
+    senão fica, com aviso.
+  - **Banco público** (`roteiroBanco/{imageId}_{itemId}`): ícone 🌐 na foto do item compartilha
+    a foto **sem marcações**, catalogada por estrutura/roteiro/seção; só foto tirada pelo
+    próprio aluno; tirar a foto do item ou apagar o item tira do banco. Aba "Banco público"
+    (busca sem acento, agrupado por roteiro; dono ou admin removem) e "Adicionar foto → Banco
+    público" no item (vira referência no banco do aluno). Lista limitada às 300 mais novas.
+    ⚠️ Renomear o item depois não atualiza o nome no banco (tirar e compartilhar de novo).
+  - **Modelos do admin** (`roteiroModelos/{id}`, só texto): admin publica pelo botão "Publicar
+    como modelo" no editor do próprio roteiro; o VIP vê "Ou comece de um modelo pronto" ao
+    criar roteiro.
+  - Regra pura com teste: `utils/roteiroCopy.ts`. Serviços: `roteiroBankService.ts`,
+    `roteiroModelsService.ts`; `roteirosService` (`listSharedWithPeriod`, `duplicateRoteiro`,
+    `createRoteiroFromModel`), `roteiroImagesService` (`getImagesByIds`, `ensureInMyBank`).
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 478 ✅, `test:rules` ✅ (+29; um teste
+    antigo ajustado: VIP agora lê registro de foto alheio por id, aluno comum não),
+    `test:storage-rules` ✅ (sem mudança no Storage), `build` ✅. **Não testado no navegador**
+    (precisa de duas contas VIP do mesmo período) — fica para o teste manual.
+
+  📌 **Pendências do 6.26 (registradas em 2026-12-06):**
+  - 🔴 **Usuário:** publicar o `firestore.rules` das Fases 2+3 (+4, se já pronta) no console —
+    pelo computador ou "versão para computador" do navegador (no celular a caixa de regras não
+    aparece). O `storage.rules` **já foi publicado** em 2026-12-05.
+  - **Claude, depois da publicação:** merge das branches das fases na `main` (`feat/vip-fase3-estudo`
+    contém a Fase 2), push, aguardar deploy, conferir em produção (inclusive como visitante
+    deslogado).
+  - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
+    aluno; roteiro com conta VIP no celular (câmera real) e no computador; camadas e flashcards;
+    itens 6.21/6.24/6.25 ainda sem teste manual.
+  - **Usuário:** cadastrar estações `rpg`/`ai` (sem elas a área Teste não oferece nada).
+  - Fases 5 (importar PDF + divisão por IA) e 6 (dicas por IA, direcionamento, cache, cota de
+    200 MB e teto mensal) ainda não começadas.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
   detalhes lá); no ar em 2026-12-05 (merge `52b77c7`).* Ajusta o 6.20.

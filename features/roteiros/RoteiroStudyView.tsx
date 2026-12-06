@@ -1,10 +1,10 @@
 import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Brain, Loader2 } from 'lucide-react';
+import { ArrowLeft, ChevronLeft, ChevronRight, Eye, EyeOff, Layers, Brain, Loader2, Copy, Users } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { getRoteiro, listSections } from '../../services/roteirosService';
-import { listMyImages } from '../../services/roteiroImagesService';
-import type { Roteiro, RoteiroImage as RoteiroImageRecord, RoteiroSection } from '../../utils/roteiro';
+import { duplicateRoteiro, getRoteiro, listSections } from '../../services/roteirosService';
+import { getImagesByIds, listMyImages } from '../../services/roteiroImagesService';
+import { usedImageIds, type Roteiro, type RoteiroImage as RoteiroImageRecord, type RoteiroSection } from '../../utils/roteiro';
 import { LAYER_COLORS, recolorMarks, roteiroToLabSimulation, studyPhotos } from '../../utils/roteiroStudy';
 import PhotoWithMarks from '../../components/roteiro/PhotoWithMarks';
 import { useRoteiroImageUrl } from './useRoteiroImageUrl';
@@ -16,6 +16,7 @@ const LabQuizView = lazy(() => import('../lab/LabQuizView'));
 //   Camadas: cada foto com as marcações de todos os itens que a usam; cada item é uma camada
 //   que liga/desliga, com cor própria. Nomes escondidos = autoteste.
 //   Flashcards: o player do Lab (repetição espaçada, progresso salvo por roteiro e seção).
+//   Roteiro da turma (Fase 4): o colega VIP estuda aqui e pode duplicar para editar.
 
 type Mode = 'camadas' | 'flashcards';
 const ALL = 'todas';
@@ -103,6 +104,7 @@ const RoteiroStudy: React.FC = () => {
   const { currentUser } = useAuth();
   const [data, setData] = useState<{ roteiro: Roteiro; sections: RoteiroSection[]; images: Map<string, RoteiroImageRecord> } | null>(null);
   const [error, setError] = useState('');
+  const [duplicating, setDuplicating] = useState(false);
 
   const mode: Mode = params.get('modo') === 'flashcards' ? 'flashcards' : 'camadas';
   const sectionParam = params.get('secao');
@@ -113,7 +115,10 @@ const RoteiroStudy: React.FC = () => {
       try {
         const roteiro = await getRoteiro(roteiroId);
         if (!roteiro) { setError('Roteiro não encontrado.'); return; }
-        const [sections, images] = await Promise.all([listSections(roteiro), listMyImages(currentUser.uid)]);
+        const sections = await listSections(roteiro);
+        const images = roteiro.ownerId === currentUser.uid
+          ? await listMyImages(currentUser.uid)
+          : await getImagesByIds([...usedImageIds(sections)]);
         setData({ roteiro, sections, images: new Map(images.map((i) => [i.id, i])) });
       } catch (err) {
         console.error('Erro ao abrir o roteiro para estudo:', err);
@@ -132,6 +137,21 @@ const RoteiroStudy: React.FC = () => {
   if (!data) return <div className="py-20 flex justify-center"><Loader2 size={28} className="animate-spin text-gray-300" /></div>;
 
   const { roteiro, sections, images } = data;
+  const isOwner = roteiro.ownerId === currentUser?.uid;
+
+  const handleDuplicate = async () => {
+    if (!currentUser) return;
+    if (!confirm(`Fazer uma cópia de "${roteiro.title}" para você editar? As fotos não ocupam espaço extra no seu banco.`)) return;
+    setDuplicating(true);
+    try {
+      const copy = await duplicateRoteiro(roteiro, currentUser.uid);
+      navigate(`/roteiros/${copy.id}`);
+    } catch (err) {
+      console.error('Erro ao duplicar roteiro:', err);
+      alert('Não foi possível duplicar o roteiro agora. Confira se o seu VIP está ativo.');
+      setDuplicating(false);
+    }
+  };
   const set = (patch: Record<string, string>) => setParams((prev) => {
     const next = new URLSearchParams(prev);
     Object.entries(patch).forEach(([k, v]) => next.set(k, v));
@@ -158,9 +178,21 @@ const RoteiroStudy: React.FC = () => {
   return (
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-5">
       <div className="flex items-center gap-3">
-        <button onClick={() => navigate(`/roteiros/${roteiro.id}`)} className="p-2 rounded-xl bg-white border text-[#003366]" title="Voltar à edição"><ArrowLeft size={18} /></button>
+        <button
+          onClick={() => navigate(isOwner ? `/roteiros/${roteiro.id}` : '/roteiros?aba=turma')}
+          className="p-2 rounded-xl bg-white border text-[#003366]"
+          title={isOwner ? 'Voltar à edição' : 'Roteiros da turma'}
+        ><ArrowLeft size={18} /></button>
         <h1 className="flex-1 min-w-0 text-2xl font-black text-[#003366] uppercase tracking-tighter truncate">{roteiro.title}</h1>
       </div>
+      {!isOwner && (
+        <div className="flex flex-wrap items-center gap-3 bg-blue-50 rounded-xl p-3">
+          <p className="flex-1 min-w-[200px] text-xs font-bold text-[#003366] flex items-center gap-2"><Users size={14} /> Roteiro compartilhado por um colega da turma. Para editar, faça uma cópia.</p>
+          <button onClick={handleDuplicate} disabled={duplicating} className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#003366] text-white text-[10px] font-black uppercase tracking-widest hover:bg-[#D4A017] hover:text-[#003366] disabled:opacity-50">
+            {duplicating ? <Loader2 size={14} className="animate-spin" /> : <Copy size={14} />} Duplicar para mim
+          </button>
+        </div>
+      )}
 
       <div className="flex flex-wrap gap-2">
         <button onClick={() => set({ modo: 'camadas' })} className={`flex items-center gap-2 px-5 py-3 rounded-xl text-[10px] font-black uppercase tracking-widest ${mode === 'camadas' ? 'bg-[#003366] text-white shadow-lg' : 'bg-white text-gray-400 border'}`}>

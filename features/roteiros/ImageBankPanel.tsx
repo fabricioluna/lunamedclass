@@ -1,14 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Upload, Loader2, Trash2, Pencil, Check } from 'lucide-react';
+import { Camera, Upload, Loader2, Trash2, Pencil, Check, Globe2, Images } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { addImageToBank, deleteImage, listMyImages, renameImage } from '../../services/roteiroImagesService';
+import { addImageToBank, deleteImage, ensureInMyBank, listMyImages, renameImage } from '../../services/roteiroImagesService';
 import { listAllMySections } from '../../services/roteirosService';
 import { compressImage } from '../../utils/imageCompression';
 import { usedImageIds, type RoteiroImage as RoteiroImageRecord } from '../../utils/roteiro';
+import type { PublicBankEntry } from '../../utils/roteiroCopy';
 import RoteiroImage from './RoteiroImage';
+import PublicBankPanel from './PublicBankPanel';
 
 // "Meu banco" de fotos (item 6.26, Fase 2). Modo `pick`: escolher uma foto para um item do
-// roteiro (com upload/câmera no próprio painel). Modo `manage`: renomear e apagar.
+// roteiro (com upload/câmera no próprio painel, ou do banco público — Fase 4). Modo `manage`:
+// renomear e apagar.
 
 interface Props {
   mode: 'pick' | 'manage';
@@ -24,6 +27,8 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
   const [uploading, setUploading] = useState<string | null>(null);
   const [message, setMessage] = useState('');
   const [editing, setEditing] = useState<{ id: string; label: string } | null>(null);
+  const [source, setSource] = useState<'mine' | 'public'>('mine');
+  const [pickingEntry, setPickingEntry] = useState<string | null>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -71,11 +76,33 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
         return;
       }
       if (!confirm(`Apagar "${image.label || 'foto'}" do seu banco?`)) return;
-      await deleteImage(image);
+      const { fileKept } = await deleteImage(image);
       setImages((prev) => (prev ?? []).filter((i) => i.id !== image.id));
+      if (fileKept && !image.fileOwnerId) {
+        setMessage('A foto saiu do seu banco, mas o arquivo foi mantido porque outro aluno a usa num roteiro.');
+      }
     } catch (error) {
       console.error('Erro ao apagar foto:', error);
       alert('Não foi possível apagar a foto agora.');
+    }
+  };
+
+  // Foto do banco público vira referência no meu banco (sem copiar o arquivo).
+  const handlePublicPick = async (entry: PublicBankEntry) => {
+    if (!currentUser) return;
+    setPickingEntry(entry.id);
+    try {
+      const record = await ensureInMyBank(currentUser.uid, {
+        id: entry.imageId, ownerId: entry.ownerId, storagePath: entry.storagePath, width: entry.width, height: entry.height,
+        sizeBytes: 0, hash: '', label: entry.answer, createdAt: 0,
+      }, images ?? []);
+      setImages((prev) => (prev ?? []).some((i) => i.id === record.id) ? prev : [record, ...(prev ?? [])]);
+      onPick?.(record);
+    } catch (error) {
+      console.error('Erro ao usar foto do banco público:', error);
+      setMessage('Não foi possível usar essa foto — talvez o dono a tenha apagado.');
+    } finally {
+      setPickingEntry(null);
     }
   };
 
@@ -91,8 +118,33 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
     }
   };
 
+  const sourceTabs = mode === 'pick' && (
+    <div className="flex gap-2">
+      {([['mine', 'Meu banco', <Images key="i" size={14} />], ['public', 'Banco público', <Globe2 key="g" size={14} />]] as const).map(([id, label, icon]) => (
+        <button
+          key={id}
+          onClick={() => setSource(id)}
+          className={`flex items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest ${source === id ? 'bg-[#D4A017] text-[#003366]' : 'bg-white border text-gray-400'}`}
+        >
+          {icon} {label}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (mode === 'pick' && source === 'public') {
+    return (
+      <div className="space-y-4">
+        {sourceTabs}
+        {message && <p className="text-xs font-bold text-amber-700 bg-amber-50 rounded-xl p-3">{message}</p>}
+        <PublicBankPanel onPick={handlePublicPick} busyEntryId={pickingEntry} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
+      {sourceTabs}
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => cameraRef.current?.click()}
@@ -147,7 +199,9 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
                   <p className="text-[11px] font-bold text-[#003366] truncate" title={image.label}>{image.label || 'Sem nome'}</p>
                 )}
                 <div className="flex items-center justify-between mt-1">
-                  <span className="text-[9px] font-bold text-gray-400">{formatKb(image.sizeBytes)}</span>
+                  <span className="text-[9px] font-bold text-gray-400">
+                    {image.fileOwnerId ? 'de outro aluno' : formatKb(image.sizeBytes)}
+                  </span>
                   {mode === 'manage' && (
                     <div className="flex gap-1">
                       <button onClick={() => setEditing({ id: image.id, label: image.label })} title="Renomear" className="p-1 text-gray-400 hover:text-[#003366]"><Pencil size={13} /></button>
