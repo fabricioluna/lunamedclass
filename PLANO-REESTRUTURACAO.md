@@ -2555,13 +2555,13 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     `test:storage-rules` ✅ (sem mudança no Storage), `build` ✅. **Não testado no navegador**
     (precisa de duas contas VIP do mesmo período) — fica para o teste manual.
 
+  🚀 **Fases 2, 3 e 4 no ar em 2026-12-06** (merge `f314d0e`; `firestore.rules` das três fases
+  publicado pelo usuário; `storage.rules` já estava). Conferido em produção como visitante
+  deslogado: login, `/simulators`, estação estática e RPG Guiado abrem, sem erro de JS;
+  `roteiroModelos`/`roteiroBanco` sem login → 403. Telas de roteiro com VIP: teste manual.
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
-  - 🔴 **Usuário:** publicar o `firestore.rules` das Fases 2+3 (+4, se já pronta) no console —
-    pelo computador ou "versão para computador" do navegador (no celular a caixa de regras não
-    aparece). O `storage.rules` **já foi publicado** em 2026-12-05.
-  - **Claude, depois da publicação:** merge das branches das fases na `main` (`feat/vip-fase3-estudo`
-    contém a Fase 2), push, aguardar deploy, conferir em produção (inclusive como visitante
-    deslogado).
+  - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
     aluno; roteiro com conta VIP no celular (câmera real) e no computador; camadas e flashcards;
     itens 6.21/6.24/6.25 ainda sem teste manual.
