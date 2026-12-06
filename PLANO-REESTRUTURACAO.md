@@ -2608,7 +2608,11 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     soma tamanhos) — o limite de 1,5 MB por arquivo continua na regra.
   - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 500 ✅, `test:rules` ✅ (+12),
     `test:roteiro-ai` ✅ (5), `build` ✅. **Chamada real ao Gemini não testada** (precisa de
-    deploy + login VIP). Sem tela de admin para zerar o uso ainda (dá pelo console: apagar o doc).
+    deploy + login VIP).
+  - Complementos (mesma branch, 2026-12-06): Admin → Usuários mostra "IA dos roteiros neste mês:
+    X de 100" e **"Zerar uso do mês"** (apaga `aiUsage/{uid}_{mês}`; a regra já permitia só ao
+    admin). Renomear um item atualiza o nome das fotos dele no banco público (apaga e recria a
+    entrada ao sair do campo, só se o nome mudou).
 
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).

@@ -4,6 +4,8 @@ import type { UserProfile } from '../../../services/authService';
 import { setUserPeriodChanges } from '../../../services/authService';
 import { grantVip, listVips, revokeVip, type VipRecord } from '../../../services/vipService';
 import { getProfileOnce } from '../../../services/authService';
+import { getAiUsageOf, resetAiUsage } from '../../../services/aiUsageService';
+import { AI_MONTHLY_LIMIT } from '../../../utils/roteiroQuota';
 import { useAuth } from '../../../contexts/AuthContext';
 import { isVipActive, vipUntilFromDateInput, vipUntilFromPreset, type VipPreset } from '../../../utils/vip';
 import {
@@ -25,6 +27,22 @@ export const AdminUserVip: React.FC<UserVipProps> = ({ user, onUserChange }) => 
   const [vip, setVip] = useState<VipRecord | null | undefined>(undefined);
   const [customDate, setCustomDate] = useState('');
   const [busy, setBusy] = useState(false);
+  const [aiUsage, setAiUsage] = useState<number | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setAiUsage(null);
+    getAiUsageOf(user.uid).then((n) => { if (!cancelled) setAiUsage(n); }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [user.uid]);
+
+  const resetUsage = () => {
+    if (!confirm(`Zerar os usos de IA deste mês de ${user.displayName || user.email}?`)) return;
+    return run(async () => {
+      await resetAiUsage(user.uid);
+      setAiUsage(0);
+    }, 'Não foi possível zerar o uso de IA.');
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -132,6 +150,24 @@ export const AdminUserVip: React.FC<UserVipProps> = ({ user, onUserChange }) => 
             </div>
           </>
         )}
+      </div>
+
+      <div>
+        <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">IA dos roteiros neste mês</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-bold text-[#003366]">
+            {aiUsage === null ? '—' : `${aiUsage} de ${AI_MONTHLY_LIMIT} usos`}
+          </span>
+          {!!aiUsage && (
+            <button
+              onClick={resetUsage}
+              disabled={busy}
+              className="flex items-center gap-1 px-4 py-2 rounded-lg bg-white border border-gray-200 text-[10px] font-black uppercase tracking-widest text-[#003366] hover:border-[#D4A017] disabled:opacity-50"
+            >
+              <RotateCcw size={12} /> Zerar uso do mês
+            </button>
+          )}
+        </div>
       </div>
 
       <div>

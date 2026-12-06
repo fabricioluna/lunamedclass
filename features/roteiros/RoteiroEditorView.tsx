@@ -69,7 +69,7 @@ const RoteiroEditor: React.FC = () => {
   const [picker, setPicker] = useState<{ itemId: string } | null>(null);
   const [marking, setMarking] = useState<{ itemId: string; imageIndex: number } | null>(null);
   const [newSectionTitle, setNewSectionTitle] = useState('');
-  const [bankEntries, setBankEntries] = useState<Set<string>>(new Set());
+  const [bankEntries, setBankEntries] = useState<Map<string, string>>(new Map()); // entrada do banco público → nome publicado
   const [aiUsage, setAiUsage] = useState<number | null>(null);
   const [hinting, setHinting] = useState(false);
   const [hintMessage, setHintMessage] = useState('');
@@ -88,7 +88,7 @@ const RoteiroEditor: React.FC = () => {
         const [secs, imgs, entries] = await Promise.all([
           listSections(r), listMyImages(currentUser.uid), listMyBankEntries(currentUser.uid, r.id).catch(() => []),
         ]);
-        setBankEntries(new Set(entries.map((e) => e.id)));
+        setBankEntries(new Map(entries.map((e) => [e.id, e.answer])));
         setRoteiro(r);
         setSections(secs);
         setActiveId(secs[0]?.id ?? null);
@@ -238,7 +238,7 @@ const RoteiroEditor: React.FC = () => {
     try {
       if (bankEntries.has(entryId)) {
         await removeFromPublicBank(entryId);
-        setBankEntries((prev) => { const next = new Set(prev); next.delete(entryId); return next; });
+        setBankEntries((prev) => { const next = new Map(prev); next.delete(entryId); return next; });
         return;
       }
       if (!item.answer.trim()) { alert('Escreva o nome da estrutura antes de compartilhar a foto.'); return; }
@@ -248,10 +248,43 @@ const RoteiroEditor: React.FC = () => {
         width: image.width, height: image.height, answer: item.answer.trim().slice(0, 120),
         roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(), createdAt: Date.now(),
       });
-      setBankEntries((prev) => new Set(prev).add(entryId));
+      setBankEntries((prev) => new Map(prev).set(entryId, item.answer.trim().slice(0, 120)));
     } catch (err) {
       console.error('Erro no banco público:', err);
       alert('Não foi possível atualizar o banco público agora.');
+    }
+  };
+
+  // Item renomeado: as fotos dele no banco público passam a usar o nome novo. A regra não
+  // permite reescrever a entrada (só criar/apagar), então apaga e cria de novo.
+  const refreshBankAnswer = async (section: RoteiroSection, item: RoteiroItem) => {
+    if (!roteiro || !currentUser) return;
+    const answer = item.answer.trim().slice(0, 120);
+    const shared = item.images.filter((ref) => {
+      const published = bankEntries.get(publicBankEntryId(ref.imageId, item.id));
+      return published !== undefined && published !== answer;
+    });
+    for (const ref of shared) {
+      const image = images.get(ref.imageId);
+      if (!image) continue;
+      const entryId = publicBankEntryId(image.id, item.id);
+      try {
+        await removeFromPublicBank(entryId);
+        if (!answer) {
+          setBankEntries((prev) => { const next = new Map(prev); next.delete(entryId); return next; });
+          continue;
+        }
+        await shareToPublicBank({
+          id: entryId, ownerId: currentUser.uid, imageId: image.id, storagePath: image.storagePath,
+          width: image.width, height: image.height, answer,
+          roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(), createdAt: Date.now(),
+        });
+        setBankEntries((prev) => new Map(prev).set(entryId, answer));
+      } catch (err) {
+        // Se apagou e não recriou, a foto saiu do banco: a tela mostra isso (ícone apagado).
+        console.error('Erro ao atualizar o nome no banco público:', err);
+        setBankEntries((prev) => { const next = new Map(prev); next.delete(entryId); return next; });
+      }
     }
   };
 
@@ -259,7 +292,7 @@ const RoteiroEditor: React.FC = () => {
   const unpublish = (item: RoteiroItem, imageIds: string[]) => {
     imageIds.map((id) => publicBankEntryId(id, item.id)).filter((id) => bankEntries.has(id)).forEach((entryId) => {
       removeFromPublicBank(entryId)
-        .then(() => setBankEntries((prev) => { const next = new Set(prev); next.delete(entryId); return next; }))
+        .then(() => setBankEntries((prev) => { const next = new Map(prev); next.delete(entryId); return next; }))
         .catch((err) => console.error('Erro ao tirar foto do banco público:', err));
     });
   };
@@ -465,6 +498,7 @@ const RoteiroEditor: React.FC = () => {
                   <input
                     value={item.answer}
                     onChange={(e) => updateItem(active.id, item.id, (i) => ({ ...i, answer: e.target.value }))}
+                    onBlur={() => refreshBankAnswer(active, item)}
                     placeholder="Resposta / estrutura (ex.: Espinha ilíaca anterossuperior)"
                     maxLength={120}
                     className="p-3 rounded-xl bg-gray-50 border font-bold text-sm text-[#003366] outline-none focus:border-[#D4A017]"
