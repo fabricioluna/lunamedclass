@@ -2476,6 +2476,99 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
     Teste em OSCE) e a troca de período como aluno; cadastrar estações `rpg`/`ai` para a área
     Teste ter o que oferecer.
 
+  🛠️ **Fase 2 implementada em 2026-12-05** (branch `feat/vip-fase2-roteiros`, **não publicada**):
+  - Telas `/roteiros` ("Meus roteiros" + "Meu banco de fotos") e `/roteiros/:roteiroId`
+    (seções, itens com resposta/pergunta/3 dicas com tipo, fotos e marcações), com
+    `ProtectedRoute` + `VipOnly`; botão "🦴 MEUS ROTEIROS" no Header só para VIP/admin.
+    Salvamento automático por seção (~1 s), gravação imediata ao sair da tela e aviso ao
+    fechar a aba com algo pendente; alerta se a seção passar de 900 KB.
+  - Editor de marcações (`features/roteiros/MarkEditor.tsx`, + teste): seta, reta, curva
+    (nasce reta, dobra pela alça amarela), círculo, pintura translúcida, tracejado, cores,
+    espessura, selecionar/ajustar pontos, desfazer (Ctrl+Z), apagar (Delete). Marcas em
+    `utils/roteiro.ts` (+ teste): coordenadas 0–1 em lista plana, 4 casas.
+    `components/roteiro/MarkLayer.tsx` desenha em SVG (contorno branco) — reaproveitado na
+    Fase 3. Verificado no navegador (página de teste temporária, removida), computador e
+    celular: as 5 ferramentas desenham e salvam, sem rolagem horizontal. **Achado e
+    corrigido na captura:** alças de ajuste proporcionais à foto sumiam no celular (≈4 px) —
+    agora têm tamanho fixo de tela.
+  - Fotos: compressão no navegador (`utils/imageCompression.ts`: WebP ≤1600 px, ~350 KB,
+    rotação do EXIF), botões "Tirar foto" (`capture="environment"`) e "Enviar do aparelho";
+    mesma foto (SHA-256) não duplica; leitura por `getBlob` (respeita a regra), não por link.
+    Apagar foto do banco é bloqueado se algum item ainda a usa.
+  - Dados: `roteiros/{id}` + `roteiros/{id}/secoes/{id}` + `roteiroImagens/{id}`; Storage em
+    `roteiros/{uid}/`. Regras: só VIP ativo/admin cria/edita; dono lê/apaga o seu mesmo com
+    VIP vencido; lista sem filtro por dono é recusada.
+  - **`storage.rules` entra no repositório pela primeira vez** (antes só no console), com
+    `npm run test:storage-rules` (Firestore + Storage no emulador, 21 testes, incluindo os
+    caminhos antigos `lab_images/`, `lab_models/`, `materials/`).
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 463 ✅, `test:rules` ✅ (+21),
+    `test:storage-rules` ✅, `build` ✅.
+  - **Falta (usuário):** comparar `storage.rules` com as regras atuais do console do Storage
+    (publicar substitui tudo) → publicar Storage e Firestore → merge. Testar com conta VIP no
+    celular (câmera real) e no computador.
+
+  🛠️ **Fase 3 implementada em 2026-12-05** (branch `feat/vip-fase3-estudo`, em cima da Fase 2,
+  **não publicada**):
+  - `/roteiros/:roteiroId/estudar` com dois modos, abertos pelos botões "Estudar por camadas" e
+    "Flashcards" do editor (que gravam o que estiver pendente antes de abrir).
+  - **Camadas:** por seção; cada foto mostra as marcações de todos os itens que a usam, uma cor
+    por item, com liga/desliga, "só esta", ligar/desligar todas e "esconder nomes" (autoteste).
+  - **Flashcards:** a seção (ou o roteiro inteiro) vira um `LabSimulation` em memória
+    (`utils/roteiroStudy.ts`, + teste) e roda no player do Lab — mesma repetição espaçada,
+    progresso em `users/{uid}/flashcardProgress/roteiro_{id}_{seção|todas}` (regra já existente).
+    Cada foto de cada item é um card; nome da foto neutro ("Foto N"); item sem foto fica de fora.
+    `LabQuestion.roteiroImage` só existe em memória (nunca gravado em `labSimulations`).
+  - `components/roteiro/PhotoWithMarks.tsx`: encaixa a foto na caixa **sem distorcer**
+    (unidades de container `cqw/cqh`). **Achado e corrigido antes de publicar:** a primeira
+    versão (e as miniaturas da Fase 2, em 4:3 fixo) esticava foto em pé e tirava as marcas do
+    lugar. Conferido no navegador: foto deitada e em pé, caixa larga e miniatura, computador e
+    celular — proporção exata e seta acertando o ponto.
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 470 ✅, `build` ✅. Sem regra nova.
+
+  🛠️ **Fase 4 implementada em 2026-12-06** (branch `feat/vip-fase4-compartilhar`, em cima da
+  Fase 3, **não publicada**; regras novas):
+  - **Turma:** botão "Compartilhar com a turma" no editor grava `sharedPeriodId` = período do
+    dono (a regra só aceita o próprio período ou desligar; dono que trocou de período continua
+    editando e vê aviso). VIP ativo do mesmo período lê roteiro e seções (regra
+    `sharedWithMyClass`, que lê `users/{uid}.periodId`); aluno comum, VIP vencido e outro
+    período não. Aba **"Da minha turma"** em `/roteiros`; o colega abre direto o estudo
+    (o editor redireciona quem não é dono) e tem **"Duplicar para mim"**.
+  - **Fotos sem duplicar arquivo:** registro de referência em `roteiroImagens`
+    (`sourceImageId` + `fileOwnerId`; a regra exige que o caminho seja o mesmo de um registro
+    existente). VIP lê registro de foto por id (mesmo critério do Storage). Apagar foto do
+    banco: o arquivo só é apagado se nenhum outro aluno o usa (consulta por `fileOwnerId`);
+    senão fica, com aviso.
+  - **Banco público** (`roteiroBanco/{imageId}_{itemId}`): ícone 🌐 na foto do item compartilha
+    a foto **sem marcações**, catalogada por estrutura/roteiro/seção; só foto tirada pelo
+    próprio aluno; tirar a foto do item ou apagar o item tira do banco. Aba "Banco público"
+    (busca sem acento, agrupado por roteiro; dono ou admin removem) e "Adicionar foto → Banco
+    público" no item (vira referência no banco do aluno). Lista limitada às 300 mais novas.
+    ⚠️ Renomear o item depois não atualiza o nome no banco (tirar e compartilhar de novo).
+  - **Modelos do admin** (`roteiroModelos/{id}`, só texto): admin publica pelo botão "Publicar
+    como modelo" no editor do próprio roteiro; o VIP vê "Ou comece de um modelo pronto" ao
+    criar roteiro.
+  - Regra pura com teste: `utils/roteiroCopy.ts`. Serviços: `roteiroBankService.ts`,
+    `roteiroModelsService.ts`; `roteirosService` (`listSharedWithPeriod`, `duplicateRoteiro`,
+    `createRoteiroFromModel`), `roteiroImagesService` (`getImagesByIds`, `ensureInMyBank`).
+  - Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 478 ✅, `test:rules` ✅ (+29; um teste
+    antigo ajustado: VIP agora lê registro de foto alheio por id, aluno comum não),
+    `test:storage-rules` ✅ (sem mudança no Storage), `build` ✅. **Não testado no navegador**
+    (precisa de duas contas VIP do mesmo período) — fica para o teste manual.
+
+  📌 **Pendências do 6.26 (registradas em 2026-12-06):**
+  - 🔴 **Usuário:** publicar o `firestore.rules` das Fases 2+3 (+4, se já pronta) no console —
+    pelo computador ou "versão para computador" do navegador (no celular a caixa de regras não
+    aparece). O `storage.rules` **já foi publicado** em 2026-12-05.
+  - **Claude, depois da publicação:** merge das branches das fases na `main` (`feat/vip-fase3-estudo`
+    contém a Fase 2), push, aguardar deploy, conferir em produção (inclusive como visitante
+    deslogado).
+  - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como
+    aluno; roteiro com conta VIP no celular (câmera real) e no computador; camadas e flashcards;
+    itens 6.21/6.24/6.25 ainda sem teste manual.
+  - **Usuário:** cadastrar estações `rpg`/`ai` (sem elas a área Teste não oferece nada).
+  - Fases 5 (importar PDF + divisão por IA) e 6 (dicas por IA, direcionamento, cache, cota de
+    200 MB e teto mensal) ainda não começadas.
+
 - [ ] **6.27 — Troca de período limitada a 2 vezes por semestre** — *planejado em
   2026-12-01; implementado em 2026-12-05 junto com a Fase 1 do 6.26 (branch `feat/vip-fase1`,
   detalhes lá); no ar em 2026-12-05 (merge `52b77c7`).* Ajusta o 6.20.

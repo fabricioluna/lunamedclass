@@ -15,7 +15,9 @@ const Header: React.FC = () => {
   
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, userProfile, logout } = useAuth();
+  const { currentUser, userProfile, logout, isVip, isAdmin } = useAuth();
+  // Item 6.26: roteiros de anatomia são VIP.
+  const canUseRoteiros = !!currentUser && (isVip || isAdmin);
   const { periods } = useData();
 
   const canGoBack = location.pathname !== '/' && location.pathname !== '/period-selection';
@@ -143,6 +145,15 @@ const Header: React.FC = () => {
               >
                 📊 CALCULADORAS
               </button>
+
+              {canUseRoteiros && (
+                <button
+                  onClick={() => navigateTo('/roteiros')}
+                  className="flex items-center text-[9px] xl:text-[10px] uppercase tracking-widest font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] px-3 xl:px-5 py-2 rounded-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all whitespace-nowrap"
+                >
+                  🦴 MEUS ROTEIROS
+                </button>
+              )}
               
               {userProfile?.role === 'admin' && (
                 <button 
@@ -281,6 +292,14 @@ const Header: React.FC = () => {
               >
                 📊 CALCULADORAS
               </button>
+              {canUseRoteiros && (
+                <button
+                  onClick={() => navigateTo('/roteiros')}
+                  className="w-full text-left py-3 px-4 text-sm font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] rounded-lg hover:bg-[#D4A017]/10 transition-all"
+                >
+                  🦴 MEUS ROTEIROS DE ANATOMIA
+                </button>
+              )}
               {userProfile?.role === 'admin' && (
                 <button 
                   onClick={() => navigateTo('/admin')}

@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore \"node scripts/test-firestore-rules.mjs\"",
+    "test:storage-rules": "firebase emulators:exec --only firestore,storage \"node scripts/test-storage-rules.mjs\"",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
