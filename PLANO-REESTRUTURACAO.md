@@ -2635,7 +2635,8 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   `utils/roteiroClass.ts` (+ teste); `RoteiroClassPicker` (+ teste). Regra do banco público
   aceita os 2 campos novos → **publicar `firestore.rules` antes do merge** (senão compartilhar
   foto no banco falha). Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 511 ✅,
-  `test:rules` ✅, `build` ✅; não testado no navegador logado.
+  `test:rules` ✅, `build` ✅; não testado no navegador logado. 🚀 **No ar em 2026-12-08**
+  (merge `65a0f65`; regras publicadas pelo usuário antes, incluindo a do admin na turma).
 
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
