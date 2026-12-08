@@ -8,16 +8,18 @@ import { extractPdfText } from '../../utils/pdfText';
 import {
   clampImportText, countOutlineItems, mergeSections, MIN_PDF_TEXT_CHARS, parsePlainOutline, type ImportedOutline,
 } from '../../utils/roteiroImport';
+import type { RoteiroClass } from '../../utils/roteiroClass';
 
 // Importar roteiro de PDF ou texto colado (item 6.26, Fase 5). Passos: material → organizar (IA
 // ou sem IA) → revisar (renomear seções, tirar itens, dividir ou não) → criar.
 
 interface Props {
   hintTypes: string[];
+  klass: RoteiroClass;
   onCancel: () => void;
 }
 
-const ImportRoteiroPanel: React.FC<Props> = ({ hintTypes, onCancel }) => {
+const ImportRoteiroPanel: React.FC<Props> = ({ hintTypes, klass, onCancel }) => {
   const { currentUser } = useAuth();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -108,7 +110,7 @@ const ImportRoteiroPanel: React.FC<Props> = ({ hintTypes, onCancel }) => {
     if (final.sections.length === 0) { setError('O roteiro ficou sem estruturas.'); return; }
     setCreating(true);
     try {
-      const roteiro = await createRoteiroFromOutline(final, currentUser.uid, hintTypes);
+      const roteiro = await createRoteiroFromOutline(final, currentUser.uid, hintTypes, klass);
       navigate(`/roteiros/${roteiro.id}`);
     } catch (err) {
       console.error('Erro ao criar roteiro importado:', err);

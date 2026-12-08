@@ -333,7 +333,7 @@ service cloud.firestore {
       allow read: if canAuthor() || ownsExisting();
       allow delete: if ownsExisting() || isAdmin();
       allow create: if canAuthor() && ownsIncoming()
-        && request.resource.data.keys().hasOnly(['ownerId', 'imageId', 'storagePath', 'width', 'height', 'answer', 'roteiroId', 'roteiroTitle', 'sectionTitle', 'createdAt'])
+        && request.resource.data.keys().hasOnly(['ownerId', 'imageId', 'storagePath', 'width', 'height', 'answer', 'roteiroId', 'roteiroTitle', 'sectionTitle', 'periodId', 'disciplineId', 'createdAt'])
         && request.resource.data.answer is string && request.resource.data.answer.size() <= 120
         && request.resource.data.storagePath.matches('roteiros/' + request.auth.uid + '/[^/]+')
         && get(/databases/$(database)/documents/roteiroImagens/$(request.resource.data.imageId)).data.ownerId == request.auth.uid

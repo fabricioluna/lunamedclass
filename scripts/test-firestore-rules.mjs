@@ -671,6 +671,9 @@ await check('Banco público: NÃO compartilha foto de outro aluno (referência)'
 await check('Banco público: NÃO publica foto alheia em nome próprio', async () => {
   await assertFails(setDoc(doc(asStudentG, 'roteiroBanco', 'img_h_x'), { ...entrada(STUDENT_G, 'img_h') }));
 });
+await check('Banco público: aceita período e UC (opcionais)', async () => {
+  await assertSucceeds(setDoc(doc(asStudentF, 'roteiroBanco', 'img_f_item3'), entrada(STUDENT_F, 'img_f', { periodId: 'p1', disciplineId: 'uc9' })));
+});
 await check('Banco público: campo extra é recusado', async () => {
   await assertFails(setDoc(doc(asStudentF, 'roteiroBanco', 'img_f_item2'), entrada(STUDENT_F, 'img_f', { marks: [] })));
 });

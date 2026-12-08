@@ -21,6 +21,9 @@ import {
 } from '../../utils/roteiro';
 import VipOnly from './VipOnly';
 import HintTypesPicker from './HintTypesPicker';
+import RoteiroClassPicker from './RoteiroClassPicker';
+import { useData } from '../../contexts/DataContext';
+import { disciplineLabel } from '../../utils/roteiroClass';
 import ImageBankPanel from './ImageBankPanel';
 import { useRoteiroImageUrl } from './useRoteiroImageUrl';
 import PhotoWithMarks from '../../components/roteiro/PhotoWithMarks';
@@ -60,6 +63,7 @@ const RoteiroEditor: React.FC = () => {
   const { roteiroId } = useParams();
   const navigate = useNavigate();
   const { currentUser, userProfile, isAdmin } = useAuth();
+  const { disciplines } = useData();
   const [roteiro, setRoteiro] = useState<Roteiro | null>(null);
   const [sections, setSections] = useState<RoteiroSection[]>([]);
   const [images, setImages] = useState<Map<string, RoteiroImageRecord>>(new Map());
@@ -246,7 +250,8 @@ const RoteiroEditor: React.FC = () => {
       await shareToPublicBank({
         id: entryId, ownerId: currentUser.uid, imageId: image.id, storagePath: image.storagePath,
         width: image.width, height: image.height, answer: item.answer.trim().slice(0, 120),
-        roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(), createdAt: Date.now(),
+        roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(),
+          periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '', createdAt: Date.now(),
       });
       setBankEntries((prev) => new Map(prev).set(entryId, item.answer.trim().slice(0, 120)));
     } catch (err) {
@@ -277,7 +282,8 @@ const RoteiroEditor: React.FC = () => {
         await shareToPublicBank({
           id: entryId, ownerId: currentUser.uid, imageId: image.id, storagePath: image.storagePath,
           width: image.width, height: image.height, answer,
-          roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(), createdAt: Date.now(),
+          roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(),
+          periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '', createdAt: Date.now(),
         });
         setBankEntries((prev) => new Map(prev).set(entryId, answer));
       } catch (err) {
@@ -413,6 +419,19 @@ const RoteiroEditor: React.FC = () => {
           Este roteiro continua compartilhado com o período em que você estava. Desligue e ligue de novo para compartilhar com o período atual.
         </p>
       )}
+
+      <details className="bg-white rounded-2xl border p-4">
+        <summary className="text-[10px] font-black uppercase tracking-widest text-gray-500 cursor-pointer">
+          Período e UC: {disciplineLabel(disciplines, roteiro.disciplineId) || (roteiro.periodId ? 'UC não informada' : 'não informados')}
+        </summary>
+        <div className="mt-3">
+          <RoteiroClassPicker
+            value={{ periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '' }}
+            onChange={(klass) => updateRoteiro(klass)}
+          />
+          <p className="text-[11px] text-gray-400 mt-2">Opcional. Organiza seus roteiros, a aba da turma, os modelos e o banco público. Fotos já no banco público mantêm a UC de quando foram compartilhadas.</p>
+        </div>
+      </details>
 
       <details className="bg-white rounded-2xl border p-4">
         <summary className="text-[10px] font-black uppercase tracking-widest text-gray-500 cursor-pointer">Tipos padrão das 3 dicas: {roteiro.hintTypes.filter(Boolean).join(' · ')}</summary>

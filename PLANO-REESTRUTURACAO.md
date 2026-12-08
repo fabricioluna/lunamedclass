@@ -2627,6 +2627,16 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   `MarkEditor.test.tsx`. Junto: regra da turma passa a aceitar admin sem VIP (precisa publicar
   `firestore.rules` de novo).
 
+  🛠️ **Período e UC do roteiro (pedido do usuário, 2026-12-06; branch `feat/roteiro-periodo-uc`,
+  não publicada):** dois campos opcionais (`periodId`, `disciplineId`) ao criar (já vem o período
+  do aluno), ao importar e no editor ("Período e UC"). Modelo herda (roteiro criado de modelo sem
+  período usa o do aluno); duplicar mantém. Usos: filtro por UC em "Meus roteiros" e no banco
+  público, agrupamento por UC na aba da turma e na lista de modelos. Regra pura
+  `utils/roteiroClass.ts` (+ teste); `RoteiroClassPicker` (+ teste). Regra do banco público
+  aceita os 2 campos novos → **publicar `firestore.rules` antes do merge** (senão compartilhar
+  foto no banco falha). Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 511 ✅,
+  `test:rules` ✅, `build` ✅; não testado no navegador logado.
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como

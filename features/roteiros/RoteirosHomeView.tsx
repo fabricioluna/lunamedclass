@@ -10,6 +10,10 @@ import { DEFAULT_HINT_TYPES, type Roteiro } from '../../utils/roteiro';
 import { countModelItems, type RoteiroModel } from '../../utils/roteiroCopy';
 import PublicBankPanel from './PublicBankPanel';
 import ImportRoteiroPanel from './ImportRoteiroPanel';
+import RoteiroClassPicker from './RoteiroClassPicker';
+import DisciplineFilter from './DisciplineFilter';
+import { useData } from '../../contexts/DataContext';
+import { disciplineLabel, groupByDiscipline, matchesDiscipline, type RoteiroClass } from '../../utils/roteiroClass';
 import VipOnly from './VipOnly';
 import ImageBankPanel from './ImageBankPanel';
 import HintTypesPicker from './HintTypesPicker';
@@ -36,6 +40,14 @@ const RoteirosHome: React.FC = () => {
   const [hintTypes, setHintTypes] = useState<string[]>(DEFAULT_HINT_TYPES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const { disciplines } = useData();
+  // Período já vem o do aluno; a UC ele escolhe (os dois opcionais).
+  const [klass, setKlass] = useState<RoteiroClass>({ periodId, disciplineId: '' });
+  const [ucFilter, setUcFilter] = useState<string | null>(null);
+
+  useEffect(() => {
+    setKlass((prev) => (prev.periodId || !periodId ? prev : { ...prev, periodId }));
+  }, [periodId]);
 
   useEffect(() => {
     if (!currentUser) return;
@@ -69,7 +81,7 @@ const RoteirosHome: React.FC = () => {
     setBusy(true);
     setError('');
     try {
-      const roteiro = await createRoteiroFromModel(model, currentUser.uid);
+      const roteiro = await createRoteiroFromModel(model, currentUser.uid, klass);
       navigate(`/roteiros/${roteiro.id}`);
     } catch (err) {
       console.error('Erro ao criar roteiro do modelo:', err);
@@ -94,7 +106,7 @@ const RoteirosHome: React.FC = () => {
     setBusy(true);
     setError('');
     try {
-      const roteiro = await createRoteiro(currentUser.uid, title.trim(), hintTypes);
+      const roteiro = await createRoteiro(currentUser.uid, title.trim(), hintTypes, klass);
       navigate(`/roteiros/${roteiro.id}`);
     } catch (err) {
       console.error('Erro ao criar roteiro:', err);
@@ -157,16 +169,21 @@ const RoteirosHome: React.FC = () => {
           ) : shared.length === 0 ? (
             <p className="text-center py-8 text-gray-400 font-bold text-sm">Nenhum colega VIP do seu período compartilhou roteiros ainda.</p>
           ) : (
-            shared.map((roteiro) => (
-              <button key={roteiro.id} onClick={() => navigate(`/roteiros/${roteiro.id}/estudar`)} className="w-full flex items-center gap-3 bg-white p-5 rounded-[1.5rem] border shadow-sm text-left group">
-                <div className="flex-1 min-w-0">
-                  <p className="font-black text-[#003366] group-hover:text-[#D4A017] truncate">{roteiro.title}</p>
-                  <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">
-                    {roteiro.sections.length} {roteiro.sections.length === 1 ? 'seção' : 'seções'} · estudar ou duplicar
-                  </p>
-                </div>
-                <ChevronRight size={18} className="text-gray-300" />
-              </button>
+            groupByDiscipline(shared, disciplines).map((group) => (
+              <div key={group.id || 'sem-uc'} className="space-y-2">
+                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{group.label}</p>
+                {group.items.map((roteiro) => (
+                  <button key={roteiro.id} onClick={() => navigate(`/roteiros/${roteiro.id}/estudar`)} className="w-full flex items-center gap-3 bg-white p-5 rounded-[1.5rem] border shadow-sm text-left group">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-black text-[#003366] group-hover:text-[#D4A017] truncate">{roteiro.title}</p>
+                      <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">
+                        {roteiro.sections.length} {roteiro.sections.length === 1 ? 'seção' : 'seções'} · estudar ou duplicar
+                      </p>
+                    </div>
+                    <ChevronRight size={18} className="text-gray-300" />
+                  </button>
+                ))}
+              </div>
             ))
           )}
         </div>
@@ -178,7 +195,8 @@ const RoteirosHome: React.FC = () => {
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Tipos das 3 dicas (dá para mudar item a item)</p>
                 <HintTypesPicker value={hintTypes} onChange={setHintTypes} />
               </div>
-              <ImportRoteiroPanel hintTypes={hintTypes} onCancel={() => setImporting(false)} />
+              <RoteiroClassPicker value={klass} onChange={setKlass} />
+              <ImportRoteiroPanel hintTypes={hintTypes} klass={klass} onCancel={() => setImporting(false)} />
             </div>
           ) : creating ? (
             <div className="bg-white p-6 rounded-[2rem] border shadow-sm space-y-4">
@@ -191,6 +209,7 @@ const RoteirosHome: React.FC = () => {
                 autoFocus
                 className="w-full p-4 bg-gray-50 rounded-xl border-2 border-gray-200 focus:border-[#D4A017] outline-none font-bold text-[#003366]"
               />
+              <RoteiroClassPicker value={klass} onChange={setKlass} />
               <div>
                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Tipos das 3 dicas (dá para mudar item a item)</p>
                 <HintTypesPicker value={hintTypes} onChange={setHintTypes} />
@@ -203,7 +222,10 @@ const RoteirosHome: React.FC = () => {
               {models.length > 0 && (
                 <div className="space-y-2">
                   <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Ou comece de um modelo pronto (só o texto; as fotos são suas)</p>
-                  {models.map((model) => (
+                  {groupByDiscipline(models, disciplines).map((group) => (
+                    <div key={group.id || 'sem-uc'} className="space-y-1.5">
+                    {models.some((m) => m.disciplineId) && <p className="text-[9px] font-black uppercase tracking-widest text-[#D4A017]">{group.label}</p>}
+                    {group.items.map((model) => (
                     <div key={model.id} className="flex items-center gap-2">
                       <button onClick={() => handleFromModel(model)} disabled={busy} className="flex-1 flex items-center gap-2 p-3 rounded-xl bg-gray-50 border text-left hover:border-[#D4A017] disabled:opacity-50">
                         <BookCopy size={16} className="text-[#D4A017] shrink-0" />
@@ -211,6 +233,8 @@ const RoteirosHome: React.FC = () => {
                         <span className="text-[10px] font-bold text-gray-400 shrink-0">{model.sections.length} seç. · {countModelItems(model)} itens</span>
                       </button>
                       {isAdmin && <button onClick={() => handleDeleteModel(model)} title="Tirar modelo da lista" className="p-2 text-gray-300 hover:text-red-500"><Trash2 size={14} /></button>}
+                    </div>
+                    ))}
                     </div>
                   ))}
                 </div>
@@ -233,18 +257,22 @@ const RoteirosHome: React.FC = () => {
           ) : roteiros.length === 0 ? (
             <p className="text-center py-8 text-gray-400 font-bold text-sm">Você ainda não tem roteiros.</p>
           ) : (
-            roteiros.map((roteiro) => (
+            <>
+            <DisciplineFilter items={roteiros} value={ucFilter} onChange={setUcFilter} />
+            {roteiros.filter((r) => matchesDiscipline(r, ucFilter)).map((roteiro) => (
               <div key={roteiro.id} className="flex items-center gap-3 bg-white p-5 rounded-[1.5rem] border shadow-sm">
                 <button onClick={() => navigate(`/roteiros/${roteiro.id}`)} className="flex-1 min-w-0 text-left group">
                   <p className="font-black text-[#003366] group-hover:text-[#D4A017] truncate">{roteiro.title}</p>
                   <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">
+                    {disciplineLabel(disciplines, roteiro.disciplineId) && <span className="text-[#D4A017]">{disciplineLabel(disciplines, roteiro.disciplineId)} · </span>}
                     {roteiro.sections.length} {roteiro.sections.length === 1 ? 'seção' : 'seções'} · dicas: {roteiro.hintTypes.filter(Boolean).join(', ')}
                   </p>
                 </button>
                 <button onClick={() => handleDelete(roteiro)} title="Apagar roteiro" className="p-2 text-gray-300 hover:text-red-500"><Trash2 size={16} /></button>
                 <ChevronRight size={18} className="text-gray-300" />
               </div>
-            ))
+            ))}
+            </>
           )}
         </div>
       )}
