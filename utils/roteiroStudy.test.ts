@@ -71,3 +71,15 @@ describe('studyPhotos', () => {
 it('recolorMarks troca só a cor', () => {
   expect(recolorMarks([mark], '#3b82f6')[0]).toEqual({ ...mark, color: '#3b82f6' });
 });
+
+describe('área no flashcard', () => {
+  it('histologia usa a pergunta padrão e o rótulo de histologia', async () => {
+    const { roteiroToLabSimulation: build } = await import('./roteiroStudy');
+    const roteiro = { id: 'r', ownerId: 'o', title: 'Epitélios', area: 'histologia', hintTypes: [], sections: [], createdAt: 0, updatedAt: 0 };
+    const section = { id: 's', ownerId: 'o', title: 'S', order: 0, items: [{ id: 'i', answer: 'Célula caliciforme', question: '', hints: [], images: [{ imageId: 'img', marks: [] }] }] };
+    const images = new Map([['img', { id: 'img', ownerId: 'o', storagePath: 'p', width: 1, height: 1, sizeBytes: 1, hash: '', label: '', createdAt: 0 }]]);
+    const { simulation } = build(roteiro, [section], images, null);
+    expect(simulation.category).toBe('Histologia');
+    expect(simulation.questions[0].question).toBe('Qual estrutura/célula está indicada?');
+  });
+});

@@ -14,6 +14,7 @@ export const listRoteiroModels = async (): Promise<RoteiroModel[]> => {
       return {
         id: d.id,
         title: String(data.title ?? ''),
+        area: String(data.area ?? 'anatomia'),
         periodId: String(data.periodId ?? ''),
         disciplineId: String(data.disciplineId ?? ''),
         hintTypes: Array.isArray(data.hintTypes) ? (data.hintTypes as string[]) : [],

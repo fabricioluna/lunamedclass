@@ -20,6 +20,7 @@ const toEntry = (id: string, data: Record<string, unknown>): PublicBankEntry => 
   roteiroId: String(data.roteiroId ?? ''),
   roteiroTitle: String(data.roteiroTitle ?? ''),
   sectionTitle: String(data.sectionTitle ?? ''),
+  area: String(data.area ?? 'anatomia'),
   periodId: String(data.periodId ?? ''),
   disciplineId: String(data.disciplineId ?? ''),
   createdAt: Number(data.createdAt ?? 0),

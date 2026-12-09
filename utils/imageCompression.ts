@@ -23,9 +23,13 @@ const sha256Hex = async (blob: Blob): Promise<string> => {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 };
 
-export const compressImage = async (file: Blob): Promise<CompressedImage> => {
+// Histologia usa lado maior e alvo maior (utils/roteiroArea.ts): lâmina perde detalhe em 1600 px.
+export const compressImage = async (
+  file: Blob,
+  { maxSide = MAX_IMAGE_SIDE, targetBytes = TARGET_IMAGE_BYTES }: { maxSide?: number; targetBytes?: number } = {}
+): Promise<CompressedImage> => {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const { width, height } = fitWithin(bitmap.width, bitmap.height, MAX_IMAGE_SIDE);
+  const { width, height } = fitWithin(bitmap.width, bitmap.height, maxSide);
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
@@ -43,7 +47,7 @@ export const compressImage = async (file: Blob): Promise<CompressedImage> => {
       type = 'image/jpeg';
       blob = await toBlob(canvas, type, quality);
     }
-    if (blob && blob.size <= TARGET_IMAGE_BYTES) break;
+    if (blob && blob.size <= targetBytes) break;
   }
   if (!blob) throw new Error('Não foi possível comprimir a imagem.');
   return { blob, contentType: type, width, height, hash: await sha256Hex(blob) };
