@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { FirestoreFields, FirestoreValue } from './aiAccess.js';
+import { AREA_PROMPTS, type PromptArea } from './roteiroAreaPrompt.js';
 
 // IA dos roteiros (item 6.26, Fase 6): teto mensal por VIP, cache compartilhado das dicas e o
 // prompt das dicas. Tudo que toca o Firestore usa o ID token do PRÓPRIO aluno (REST) — o
@@ -14,9 +15,13 @@ export const usageDocPath = (uid: string, ms: number) => `aiUsage/${uid}_${month
 const normalize = (text: string) =>
   text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 
-// "Fêmur" e "femur " com os mesmos tipos (em qualquer caixa) caem na mesma entrada.
-export const hintCacheKey = (answer: string, hintTypes: string[]) =>
-  createHash('sha256').update(`${normalize(answer)}|${hintTypes.map(normalize).join('|')}`).digest('hex').slice(0, 40);
+// "Fêmur" e "femur " com os mesmos tipos (em qualquer caixa) caem na mesma entrada. A área entra
+// na chave fora da anatomia ("Núcleo" de histologia ≠ núcleo da base), sem mudar as chaves de
+// anatomia já gravadas.
+export const hintCacheKey = (answer: string, hintTypes: string[], area: PromptArea = 'anatomia') =>
+  createHash('sha256')
+    .update(`${area === 'anatomia' ? '' : `${area}|`}${normalize(answer)}|${hintTypes.map(normalize).join('|')}`)
+    .digest('hex').slice(0, 40);
 
 // --- REST do Firestore ---------------------------------------------------------------------
 
@@ -106,27 +111,32 @@ export const sanitizeGenerated = (raw: unknown, requestedTypes: string[]): Gener
   return { question: str(data.question, 200), hints: out };
 };
 
-export const buildHintsPrompt = (items: HintRequestItem[], context: { roteiroTitle: string; sectionTitle: string }) => `
-Você escreve dicas de estudo para flashcards de ANATOMIA HUMANA (aula prática, identificação de
-estruturas em peças e fotos). Roteiro: "${context.roteiroTitle.slice(0, 80)}". Seção: "${context.sectionTitle.slice(0, 40)}".
+export const buildHintsPrompt = (
+  items: HintRequestItem[],
+  context: { roteiroTitle: string; sectionTitle: string; area?: PromptArea }
+) => {
+  const a = AREA_PROMPTS[context.area ?? 'anatomia'];
+  return `
+Você escreve dicas de estudo para flashcards de ${a.subject} (aula prática, identificação de
+estruturas ${a.material} e em fotos). Roteiro: "${context.roteiroTitle.slice(0, 80)}". Seção: "${context.sectionTitle.slice(0, 40)}".
 
 Para cada estrutura abaixo, escreva:
-- "question": a pergunta do card, curta, sem dizer o nome (ex.: "Qual acidente ósseo está indicado?", "Qual músculo está indicado?").
+- "question": a pergunta do card, curta, sem dizer o nome (ex.: ${a.questionExamples}).
 - "hints": exatamente 3 dicas, na ordem dos tipos pedidos. Cada dica tem "type" e "text".
 
 Regras das dicas:
 - A dica NUNCA contém o nome da estrutura nem palavras que o entreguem diretamente.
 - Texto curto e objetivo (até 160 caracteres), em português do Brasil, com informação anatômica
-  correta segundo os livros-texto de referência (Moore, Netter, Gray). Na dúvida, escreva menos — não invente.
-- Siga o TIPO pedido (ex.: Origem, Inserção, Ação, Inervação, Localização, Relações, Função,
-  Vascularização, Correlação clínica). Se um tipo não se aplica à estrutura (ex.: "Origem" para
-  um acidente ósseo), troque o "type" por um que se aplique e não repita tipos.
+  correta segundo os livros-texto de referência (${a.references}). Na dúvida, escreva menos — não invente.
+- Siga o TIPO pedido (ex.: ${a.hintTypesExample}). Se um tipo não se aplica à estrutura, troque o
+  "type" por um que se aplique e não repita tipos.
 
 Responda APENAS com JSON: {"items": [{"i": 0, "question": "...", "hints": [{"type": "...", "text": "..."}, ...]}]}
 
 ESTRUTURAS:
 ${items.map((item, i) => `${i}. ${item.answer} — tipos: ${item.hintTypes.map((t) => t || 'livre').join(', ')}`).join('\n')}
 `.trim();
+};
 
 // Resposta do modelo → dicas por índice do pedido.
 export const parseHintsResponse = (rawText: string, items: HintRequestItem[]): Map<number, GeneratedHints> => {

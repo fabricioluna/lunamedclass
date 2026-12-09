@@ -41,6 +41,7 @@ export interface RoteiroModelItem {
 export interface RoteiroModel {
   id: string;
   title: string;
+  area?: string;
   periodId?: string;
   disciplineId?: string;
   hintTypes: string[];
@@ -51,6 +52,7 @@ export interface RoteiroModel {
 export const modelFromRoteiro = (roteiro: Roteiro, sections: RoteiroSection[], now: number): RoteiroModel => ({
   id: roteiro.id,
   title: roteiro.title.trim(),
+  area: roteiro.area ?? 'anatomia',
   periodId: roteiro.periodId ?? '',
   disciplineId: roteiro.disciplineId ?? '',
   hintTypes: roteiro.hintTypes,
@@ -92,6 +94,7 @@ export interface PublicBankEntry {
   roteiroId: string;
   roteiroTitle: string;
   sectionTitle: string;
+  area?: string;
   periodId?: string;
   disciplineId?: string;
   createdAt: number;

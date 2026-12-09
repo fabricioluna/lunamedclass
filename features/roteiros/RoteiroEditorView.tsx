@@ -20,7 +20,8 @@ import {
   type Mark, type Roteiro, type RoteiroImage as RoteiroImageRecord, type RoteiroItem, type RoteiroSection,
 } from '../../utils/roteiro';
 import VipOnly from './VipOnly';
-import HintTypesPicker from './HintTypesPicker';
+import HintTypesPicker, { HintTypesDatalist } from './HintTypesPicker';
+import { AREAS, areaOf, hintTypesListId } from '../../utils/roteiroArea';
 import RoteiroClassPicker from './RoteiroClassPicker';
 import { useData } from '../../contexts/DataContext';
 import { disciplineLabel } from '../../utils/roteiroClass';
@@ -205,7 +206,7 @@ const RoteiroEditor: React.FC = () => {
     try {
       const { results, fromCache, generated } = await generateRoteiroHints(
         pending.map((i) => ({ answer: i.answer.trim(), hintTypes: i.hints.map((h) => h.type) })),
-        { roteiroTitle: roteiro.title, sectionTitle: section.title }
+        { roteiroTitle: roteiro.title, sectionTitle: section.title, area: areaOf(roteiro) }
       );
       const byId = new Map(pending.map((item, k) => [item.id, results[k]]));
       updateSection(section.id, (s) => ({
@@ -251,7 +252,7 @@ const RoteiroEditor: React.FC = () => {
         id: entryId, ownerId: currentUser.uid, imageId: image.id, storagePath: image.storagePath,
         width: image.width, height: image.height, answer: item.answer.trim().slice(0, 120),
         roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(),
-          periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '', createdAt: Date.now(),
+          area: areaOf(roteiro), periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '', createdAt: Date.now(),
       });
       setBankEntries((prev) => new Map(prev).set(entryId, item.answer.trim().slice(0, 120)));
     } catch (err) {
@@ -283,7 +284,7 @@ const RoteiroEditor: React.FC = () => {
           id: entryId, ownerId: currentUser.uid, imageId: image.id, storagePath: image.storagePath,
           width: image.width, height: image.height, answer,
           roteiroId: roteiro.id, roteiroTitle: roteiro.title.trim(), sectionTitle: section.title.trim(),
-          periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '', createdAt: Date.now(),
+          area: areaOf(roteiro), periodId: roteiro.periodId ?? '', disciplineId: roteiro.disciplineId ?? '', createdAt: Date.now(),
         });
         setBankEntries((prev) => new Map(prev).set(entryId, answer));
       } catch (err) {
@@ -361,6 +362,8 @@ const RoteiroEditor: React.FC = () => {
   if (!roteiro) return <div className="py-20 flex justify-center"><Loader2 size={28} className="animate-spin text-gray-300" /></div>;
 
   const active = sections.find((s) => s.id === activeId) ?? null;
+  const area = areaOf(roteiro);
+  const areaCfg = AREAS[area];
   const activeBytes = active ? estimateBytes(active) : 0;
   const markingItem = marking && active?.items.find((i) => i.id === marking.itemId);
   const markingImageRef = markingItem?.images[marking!.imageIndex];
@@ -422,7 +425,7 @@ const RoteiroEditor: React.FC = () => {
 
       <details className="bg-white rounded-2xl border p-4">
         <summary className="text-[10px] font-black uppercase tracking-widest text-gray-500 cursor-pointer">
-          Período e UC: {disciplineLabel(disciplines, roteiro.disciplineId) || (roteiro.periodId ? 'UC não informada' : 'não informados')}
+          {areaCfg.icon} {areaCfg.label} · Período e UC: {disciplineLabel(disciplines, roteiro.disciplineId) || (roteiro.periodId ? 'UC não informada' : 'não informados')}
         </summary>
         <div className="mt-3">
           <RoteiroClassPicker
@@ -436,7 +439,7 @@ const RoteiroEditor: React.FC = () => {
       <details className="bg-white rounded-2xl border p-4">
         <summary className="text-[10px] font-black uppercase tracking-widest text-gray-500 cursor-pointer">Tipos padrão das 3 dicas: {roteiro.hintTypes.filter(Boolean).join(' · ')}</summary>
         <div className="mt-3">
-          <HintTypesPicker value={roteiro.hintTypes} onChange={(hintTypes) => updateRoteiro({ hintTypes })} />
+          <HintTypesPicker value={roteiro.hintTypes} onChange={(hintTypes) => updateRoteiro({ hintTypes })} area={area} />
           <p className="text-[11px] text-gray-400 mt-2">Vale para os itens novos. Cada item pode trocar os tipos dele.</p>
         </div>
       </details>
@@ -518,14 +521,15 @@ const RoteiroEditor: React.FC = () => {
                     value={item.answer}
                     onChange={(e) => updateItem(active.id, item.id, (i) => ({ ...i, answer: e.target.value }))}
                     onBlur={() => refreshBankAnswer(active, item)}
-                    placeholder="Resposta / estrutura (ex.: Espinha ilíaca anterossuperior)"
+                    placeholder={`Resposta / estrutura (ex.: ${areaCfg.answerExample})`}
                     maxLength={120}
                     className="p-3 rounded-xl bg-gray-50 border font-bold text-sm text-[#003366] outline-none focus:border-[#D4A017]"
                   />
                   <input
                     value={item.question}
                     onChange={(e) => updateItem(active.id, item.id, (i) => ({ ...i, question: e.target.value }))}
-                    placeholder="Pergunta (ex.: Qual estrutura está indicada?)"
+                    list={`roteiro-questions-${area}`}
+                    placeholder={`Pergunta (ex.: ${areaCfg.defaultQuestion}) — clique para ver sugestões`}
                     maxLength={200}
                     className="p-3 rounded-xl bg-gray-50 border text-sm text-[#003366] outline-none focus:border-[#D4A017]"
                   />
@@ -567,7 +571,7 @@ const RoteiroEditor: React.FC = () => {
                 {item.hints.map((hint, h) => (
                   <div key={h} className="rounded-xl border border-gray-100 bg-gray-50 p-2 space-y-1">
                     <input
-                      list="roteiro-hint-types"
+                      list={hintTypesListId(area)}
                       value={hint.type}
                       onChange={(e) => updateItem(active.id, item.id, (i) => ({ ...i, hints: i.hints.map((x, k) => (k === h ? { ...x, type: e.target.value } : x)) }))}
                       placeholder={`Tipo da dica ${h + 1}`}
@@ -642,6 +646,11 @@ const RoteiroEditor: React.FC = () => {
         </div>
       )}
 
+      <HintTypesDatalist area={area} />
+      <datalist id={`roteiro-questions-${area}`}>
+        {areaCfg.suggestedQuestions.map((q) => <option key={q} value={q} />)}
+      </datalist>
+
       {picker && active && (
         <div className="fixed inset-0 z-50 bg-[#003366]/80 backdrop-blur-sm flex items-start justify-center p-4 overflow-y-auto" onClick={() => setPicker(null)}>
           <div className="bg-white rounded-[2rem] p-6 w-full max-w-3xl my-8" onClick={(e) => e.stopPropagation()}>
@@ -652,6 +661,7 @@ const RoteiroEditor: React.FC = () => {
             <ImageBankPanel
               mode="pick"
               defaultLabel={active.title}
+              area={area}
               onPick={(image) => {
                 setImages((prev) => new Map(prev).set(image.id, image));
                 const itemId = picker.itemId;

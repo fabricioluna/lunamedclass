@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { getClientIp, isRateLimited } from './_lib/rateLimit.js';
 import { buildImportPrompt, MAX_IMPORT_CHARS } from './_lib/roteiroImportPrompt.js';
+import { parsePromptArea } from './_lib/roteiroAreaPrompt.js';
 import { consumeAiQuota, QUOTA_MESSAGE, roteiroAiGate } from './_lib/roteiroGate.js';
 
 // /api/roteiro-import — organiza o texto de um roteiro (extraído do PDF no navegador) em seções e
@@ -12,7 +13,7 @@ const MODEL = 'gemini-3.6-flash';
 interface ImportRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  body: { text?: unknown; fileName?: unknown };
+  body: { text?: unknown; fileName?: unknown; area?: unknown };
 }
 
 interface ImportResponse {
@@ -41,7 +42,7 @@ export default async function handler(req: ImportRequest, res: ImportResponse) {
       model: MODEL,
       generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
     });
-    const result = await model.generateContent(buildImportPrompt(text, fileName));
+    const result = await model.generateContent(buildImportPrompt(text, fileName, parsePromptArea(req.body?.area)));
     return res.status(200).json({ raw: result.response.text(), modelUsed: MODEL });
   } catch (error) {
     console.error('Erro ao organizar roteiro:', error);

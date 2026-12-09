@@ -5,6 +5,7 @@ import {
   type GeneratedHints,
 } from './_lib/roteiroAi.js';
 import { consumeAiQuota, QUOTA_MESSAGE, rest, roteiroAiGate } from './_lib/roteiroGate.js';
+import { parsePromptArea } from './_lib/roteiroAreaPrompt.js';
 
 // /api/roteiro-hints — pergunta + 3 dicas por estrutura, no tipo pedido (item 6.26, Fase 6).
 // 1 chamada por seção (até 40 itens). Antes da IA, o cache compartilhado: o que algum aluno já
@@ -16,7 +17,7 @@ const MODEL = 'gemini-3.6-flash';
 interface HintsRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  body: { items?: unknown; roteiroTitle?: unknown; sectionTitle?: unknown };
+  body: { items?: unknown; roteiroTitle?: unknown; sectionTitle?: unknown; area?: unknown };
 }
 
 interface HintsResponse {
@@ -37,10 +38,11 @@ export default async function handler(req: HintsRequest, res: HintsResponse) {
   const context = {
     roteiroTitle: typeof req.body?.roteiroTitle === 'string' ? req.body.roteiroTitle : '',
     sectionTitle: typeof req.body?.sectionTitle === 'string' ? req.body.sectionTitle : '',
+    area: parsePromptArea(req.body?.area),
   };
 
   try {
-    const keys = items.map((i) => hintCacheKey(i.answer, i.hintTypes));
+    const keys = items.map((i) => hintCacheKey(i.answer, i.hintTypes, context.area));
     const results: (GeneratedHints | null)[] = items.map(() => null);
     const cached = await rest.batchGet(gate.idToken, keys.map((k) => `roteiroDicasCache/${k}`)).catch((error: unknown) => {
       console.error('Cache de dicas indisponível:', error);

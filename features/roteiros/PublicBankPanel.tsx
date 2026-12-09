@@ -5,6 +5,8 @@ import { listPublicBank, removeFromPublicBank } from '../../services/roteiroBank
 import { groupBankByRoteiro, matchesBankSearch, type PublicBankEntry } from '../../utils/roteiroCopy';
 import RoteiroImage from './RoteiroImage';
 import DisciplineFilter from './DisciplineFilter';
+import { AreaFilter } from './AreaControls';
+import { matchesArea, type RoteiroArea } from '../../utils/roteiroArea';
 import { matchesDiscipline } from '../../utils/roteiroClass';
 
 // Banco público de fotos (item 6.26, Fase 4): fotos que os VIPs escolheram compartilhar,
@@ -21,6 +23,7 @@ const PublicBankPanel: React.FC<Props> = ({ onPick, busyEntryId }) => {
   const [entries, setEntries] = useState<PublicBankEntry[] | null>(null);
   const [search, setSearch] = useState('');
   const [ucFilter, setUcFilter] = useState<string | null>(null);
+  const [areaFilter, setAreaFilter] = useState<RoteiroArea | null>(null);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -34,8 +37,8 @@ const PublicBankPanel: React.FC<Props> = ({ onPick, busyEntryId }) => {
   }, []);
 
   const groups = useMemo(
-    () => groupBankByRoteiro((entries ?? []).filter((e) => matchesBankSearch(e, search) && matchesDiscipline(e, ucFilter))),
-    [entries, search, ucFilter]
+    () => groupBankByRoteiro((entries ?? []).filter((e) => matchesBankSearch(e, search) && matchesDiscipline(e, ucFilter) && matchesArea(e, areaFilter))),
+    [entries, search, ucFilter, areaFilter]
   );
 
   const handleRemove = async (entry: PublicBankEntry) => {
@@ -61,6 +64,7 @@ const PublicBankPanel: React.FC<Props> = ({ onPick, busyEntryId }) => {
           className="w-full pl-9 pr-3 py-3 rounded-xl bg-gray-50 border-2 border-gray-100 focus:border-[#D4A017] outline-none text-sm font-bold text-[#003366]"
         />
       </div>
+      {entries && <AreaFilter items={entries} value={areaFilter} onChange={setAreaFilter} />}
       {entries && <DisciplineFilter items={entries} value={ucFilter} onChange={setUcFilter} />}
       {error && <p className="text-xs font-bold text-red-700 bg-red-50 rounded-xl p-3">{error}</p>}
 

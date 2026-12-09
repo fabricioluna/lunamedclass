@@ -7,7 +7,21 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
 import { doc, setDoc } from 'firebase/firestore';
-import { firestoreRest, hintsToFields, usageDocPath } from '../api/_lib/roteiroAi.ts';
+import { registerHooks } from 'node:module';
+
+// Os arquivos de api/ importam uns aos outros como ".js" (é o que a Vercel gera); aqui, rodando o
+// TypeScript direto no Node, ".js" que não existe vira o ".ts" ao lado.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    try {
+      return nextResolve(specifier, context);
+    } catch (error) {
+      if (specifier.startsWith('.') && specifier.endsWith('.js')) return nextResolve(specifier.replace(/\.js$/, '.ts'), context);
+      throw error;
+    }
+  },
+});
+const { firestoreRest, hintsToFields, usageDocPath } = await import('../api/_lib/roteiroAi.ts');
 
 const PROJECT = 'demo-luna-medclass';
 const env = await initializeTestEnvironment({

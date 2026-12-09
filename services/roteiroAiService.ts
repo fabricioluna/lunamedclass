@@ -1,18 +1,19 @@
 import { accessErrorFrom, aiHeaders, AiAccessError } from './aiService';
 import { parseModelJson, sanitizeOutline, type ImportedOutline } from '../utils/roteiroImport';
 import type { GeneratedHints } from '../utils/roteiroQuota';
+import type { RoteiroArea } from '../utils/roteiroArea';
 
 // IA dos roteiros (item 6.26): organizar o texto importado (Fase 5) e gerar pergunta + dicas
 // (Fase 6). Teto mensal estourado volta 429 com a mensagem pronta.
 
-export const organizeRoteiroWithAi = async (text: string, fileName: string): Promise<ImportedOutline> => {
+export const organizeRoteiroWithAi = async (text: string, fileName: string, area: RoteiroArea): Promise<ImportedOutline> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 60_000);
   try {
     const response = await fetch('/api/roteiro-import', {
       method: 'POST',
       headers: await aiHeaders(),
-      body: JSON.stringify({ text, fileName }),
+      body: JSON.stringify({ text, fileName, area }),
       signal: controller.signal,
     });
     if (response.status === 401 || response.status === 403) throw await accessErrorFrom(response);
@@ -38,7 +39,7 @@ export interface HintsResult {
 
 export const generateRoteiroHints = async (
   items: { answer: string; hintTypes: string[] }[],
-  context: { roteiroTitle: string; sectionTitle: string }
+  context: { roteiroTitle: string; sectionTitle: string; area: RoteiroArea }
 ): Promise<HintsResult> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 90_000);

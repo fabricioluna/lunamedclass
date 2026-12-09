@@ -7,6 +7,7 @@ import { compressImage } from '../../utils/imageCompression';
 import { usedImageIds, type RoteiroImage as RoteiroImageRecord } from '../../utils/roteiro';
 import type { PublicBankEntry } from '../../utils/roteiroCopy';
 import { formatMb, ownStorageBytes, STORAGE_QUOTA_BYTES } from '../../utils/roteiroQuota';
+import { AREAS, DEFAULT_AREA, type RoteiroArea } from '../../utils/roteiroArea';
 import RoteiroImage from './RoteiroImage';
 import PublicBankPanel from './PublicBankPanel';
 
@@ -16,13 +17,14 @@ import PublicBankPanel from './PublicBankPanel';
 
 interface Props {
   mode: 'pick' | 'manage';
+  area?: RoteiroArea; // tamanho da foto: histologia guarda maior (utils/roteiroArea.ts)
   onPick?: (image: RoteiroImageRecord) => void;
   defaultLabel?: string;
 }
 
 const formatKb = (bytes: number) => `${Math.round(bytes / 1024)} KB`;
 
-const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) => {
+const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '', area = DEFAULT_AREA }) => {
   const { currentUser, isAdmin } = useAuth();
   const [images, setImages] = useState<RoteiroImageRecord[] | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
@@ -53,7 +55,7 @@ const ImageBankPanel: React.FC<Props> = ({ mode, onPick, defaultLabel = '' }) =>
     try {
       for (const [index, file] of [...files].entries()) {
         setUploading(files.length > 1 ? `Enviando ${index + 1} de ${files.length}...` : 'Enviando...');
-        const compressed = await compressImage(file);
+        const compressed = await compressImage(file, { maxSide: AREAS[area].maxImageSide, targetBytes: AREAS[area].targetImageBytes });
         if (!isAdmin && used + compressed.blob.size > STORAGE_QUOTA_BYTES) {
           setMessage(`Seu banco chegou ao limite de ${formatMb(STORAGE_QUOTA_BYTES)}. Apague fotos que não usa para enviar novas (fotos do banco público não ocupam espaço).`);
           break;

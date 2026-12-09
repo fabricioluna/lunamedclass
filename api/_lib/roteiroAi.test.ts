@@ -19,6 +19,12 @@ describe('cache de dicas', () => {
     expect(a).toMatch(/^[0-9a-f]{40}$/);
   });
 
+  it('anatomia mantém as chaves antigas; histologia tem chave própria', () => {
+    const anatomia = hintCacheKey('Núcleo', ['Aspecto', 'Localização', 'Função']);
+    expect(hintCacheKey('Núcleo', ['Aspecto', 'Localização', 'Função'], 'anatomia')).toBe(anatomia);
+    expect(hintCacheKey('Núcleo', ['Aspecto', 'Localização', 'Função'], 'histologia')).not.toBe(anatomia);
+  });
+
   it('ida e volta pelo formato do Firestore', () => {
     const hints = { question: 'Qual osso?', hints: [{ type: 'A', text: '1' }, { type: 'B', text: '2' }, { type: 'C', text: '' }] };
     expect(hintsFromFields(hintsToFields('Fêmur', hints, 'u', 0), ['A', 'B', 'C'])).toEqual(hints);
@@ -50,5 +56,14 @@ describe('pedido e resposta', () => {
     const prompt = buildHintsPrompt([{ answer: 'Fêmur', hintTypes: ['Origem', '', 'Ação'] }], { roteiroTitle: 'MI', sectionTitle: 'Coxa' });
     expect(prompt).toContain('0. Fêmur — tipos: Origem, livre, Ação');
     expect(prompt).toContain('NUNCA contém o nome');
+    expect(prompt).toContain('ANATOMIA HUMANA');
+  });
+
+  it('prompt de histologia fala de lâminas e usa as referências de histologia', () => {
+    const prompt = buildHintsPrompt([{ answer: 'Célula caliciforme', hintTypes: ['Aspecto na lâmina', '', ''] }], { roteiroTitle: 'Epitélios', sectionTitle: 'Revestimento', area: 'histologia' });
+    expect(prompt).toContain('HISTOLOGIA HUMANA');
+    expect(prompt).toContain('lâminas');
+    expect(prompt).toContain('Junqueira');
+    expect(prompt).not.toContain('Netter');
   });
 });

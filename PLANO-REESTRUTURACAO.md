@@ -2638,6 +2638,21 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   `test:rules` ✅, `build` ✅; não testado no navegador logado. 🚀 **No ar em 2026-12-08**
   (merge `65a0f65`; regras publicadas pelo usuário antes, incluindo a do admin na turma).
 
+  🛠️ **Roteiros de histologia (pedido do usuário, 2026-12-09; branch `feat/roteiro-histologia`,
+  não publicada):** campo `area` no roteiro ('anatomia' | 'histologia'; sem o campo = anatomia),
+  escolhido ao criar/importar; modelos, duplicar e banco público levam a área. Tudo que muda por
+  área fica em `utils/roteiroArea.ts` (+ teste): tipos de dica padrão e sugeridos (histologia:
+  Aspecto na lâmina · Localização no tecido · Função; Coloração, Célula/tecido, Diferencial...),
+  pergunta padrão, **perguntas sugeridas** (datalist no campo da pergunta — decisão do usuário em
+  vez de um item especial "qual é esta lâmina?"), exemplo de resposta e **foto de 2048 px/~600 KB
+  em histologia** (1600/350 KB em anatomia). IA: prompts de importar e de dicas por área
+  (`api/_lib/roteiroAreaPrompt.ts`; histologia cita Junqueira/Ross e lâminas); chave do cache de
+  dicas inclui a área fora da anatomia (chaves de anatomia inalteradas). Filtro por área em Meus
+  roteiros, turma e banco público; modelos listados da área escolhida. Menu "📚 MEUS ROTEIROS".
+  Sem aumento/coloração por foto (decisão do usuário). Regra do banco público aceita `area` →
+  **publicar antes do merge**. Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 519 ✅,
+  `test:rules` ✅, `test:roteiro-ai` ✅, `build` ✅; não testado no navegador logado.
+
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
   - **Usuário, testes manuais:** Admin (VIPs, troca extra, casos de Teste); troca de período como

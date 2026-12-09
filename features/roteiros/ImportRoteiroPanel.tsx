@@ -8,14 +8,14 @@ import { extractPdfText } from '../../utils/pdfText';
 import {
   clampImportText, countOutlineItems, mergeSections, MIN_PDF_TEXT_CHARS, parsePlainOutline, type ImportedOutline,
 } from '../../utils/roteiroImport';
-import type { RoteiroClass } from '../../utils/roteiroClass';
+import type { RoteiroMeta } from '../../services/roteirosService';
 
 // Importar roteiro de PDF ou texto colado (item 6.26, Fase 5). Passos: material → organizar (IA
 // ou sem IA) → revisar (renomear seções, tirar itens, dividir ou não) → criar.
 
 interface Props {
   hintTypes: string[];
-  klass: RoteiroClass;
+  klass: RoteiroMeta;
   onCancel: () => void;
 }
 
@@ -73,7 +73,7 @@ const ImportRoteiroPanel: React.FC<Props> = ({ hintTypes, klass, onCancel }) => 
     setOrganizing(true);
     setError('');
     try {
-      show(await organizeRoteiroWithAi(clampImportText(text).text, fileName || 'texto colado'));
+      show(await organizeRoteiroWithAi(clampImportText(text).text, fileName || 'texto colado', klass.area));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'A IA não respondeu agora.');
     } finally {

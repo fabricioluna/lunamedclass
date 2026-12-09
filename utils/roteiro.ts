@@ -1,4 +1,5 @@
-// Roteiro de anatomia do aluno VIP (item 6.26, Fase 2). Modelo de dados e regras puras.
+// Roteiro do aluno VIP — anatomia, histologia (item 6.26, Fase 2). Modelo de dados e regras puras.
+import { AREAS } from './roteiroArea';
 //
 // Economia de espaço: a imagem nunca é "queimada" com as marcações. Cada item guarda só
 // {imageId, marks}, com coordenadas normalizadas (0–1) em listas planas [x1, y1, x2, y2, ...]
@@ -51,6 +52,7 @@ export interface Roteiro {
   hintTypes: string[]; // tipos padrão das 3 dicas, ajustáveis item a item
   sections: { id: string; title: string }[]; // índice para a lista, na ordem
   sharedPeriodId?: string; // Fase 4: período (turma) com quem está compartilhado; '' = ninguém
+  area?: string; // 'anatomia' | 'histologia' (utils/roteiroArea.ts); sem o campo = anatomia
   periodId?: string; // período e UC do conteúdo (opcionais, utils/roteiroClass.ts); '' = não informado
   disciplineId?: string;
   createdAt: number;
@@ -73,12 +75,9 @@ export interface RoteiroImage {
   fileOwnerId?: string;
 }
 
-export const HINT_TYPE_OPTIONS = [
-  'Identificação', 'Localização', 'Função', 'Origem', 'Inserção', 'Ação',
-  'Inervação', 'Vascularização', 'Relações', 'Correlação clínica',
-];
-
-export const DEFAULT_HINT_TYPES = ['Identificação', 'Localização', 'Função'];
+// Padrões de anatomia (roteiro sem área). Por área: utils/roteiroArea.ts.
+export const HINT_TYPE_OPTIONS = AREAS.anatomia.hintTypeOptions;
+export const DEFAULT_HINT_TYPES = AREAS.anatomia.defaultHintTypes;
 
 export const MARK_COLORS = ['#ef4444', '#facc15', '#22c55e', '#3b82f6', '#ffffff', '#000000'];
 export const DEFAULT_MARK_WIDTH = 0.004;

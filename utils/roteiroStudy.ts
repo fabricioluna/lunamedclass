@@ -1,10 +1,11 @@
 import type { LabQuestion, LabSimulation } from '../types';
 import { hintAsLabText, type Mark, type Roteiro, type RoteiroImage, type RoteiroSection } from './roteiro';
+import { areaConfig } from './roteiroArea';
 
 // Estudo do roteiro (item 6.26, Fase 3). Regras puras: virar flashcards no player do Lab e
 // agrupar as marcações por foto (camadas liga/desliga).
 
-export const DEFAULT_ROTEIRO_QUESTION = 'Qual estrutura está indicada?';
+export const DEFAULT_ROTEIRO_QUESTION = areaConfig(null).defaultQuestion;
 
 // Id do progresso de flashcards (users/{uid}/flashcardProgress/{id}): por roteiro e seção, para
 // "Pelve" e "Roteiro inteiro" terem filas próprias.
@@ -37,7 +38,7 @@ export const roteiroToLabSimulation = (
           id: `${item.id}_${index}`,
           // Nome neutro: o nome da foto poderia entregar a resposta.
           imageName: `Foto ${photoNumber}`,
-          question: item.question.trim() || DEFAULT_ROTEIRO_QUESTION,
+          question: item.question.trim() || areaConfig(roteiro).defaultQuestion,
           answer: item.answer.trim(),
           aiIdentification: h1 || undefined,
           aiLocation: h2 || undefined,
@@ -56,7 +57,7 @@ export const roteiroToLabSimulation = (
       title: sectionTitle ? `${roteiro.title} — ${sectionTitle}` : roteiro.title,
       author: '',
       description: '',
-      category: 'Anatomia',
+      category: areaConfig(roteiro).label,
       questions,
     },
     skippedWithoutImage,
