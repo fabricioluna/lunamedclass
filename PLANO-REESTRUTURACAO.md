@@ -2652,6 +2652,7 @@ Só aqui entram funcionalidades novas. Base tipada, testada e com fronteiras cla
   Sem aumento/coloração por foto (decisão do usuário). Regra do banco público aceita `area` →
   **publicar antes do merge**. Verificado: `typecheck` ✅, `lint` 22 ✅, `vitest` 519 ✅,
   `test:rules` ✅, `test:roteiro-ai` ✅, `build` ✅; não testado no navegador logado.
+  🚀 **No ar em 2026-12-09** (merge `fa9cf31`; regra publicada pelo usuário antes).
 
   📌 **Pendências do 6.26 (registradas em 2026-12-06):**
   - ✅ Regras publicadas e Fases 2–4 no ar (2026-12-06).
