@@ -42,7 +42,7 @@ const getDisplayImageName = (q: LabQuestion, index: number) => {
     const lastPart = parts[parts.length - 1].split('?')[0];
     const nameMatch = lastPart.match(/^\d{13}_(.*)$/);
     if (nameMatch && nameMatch[1]) return nameMatch[1].replace(/\.[^/.]+$/, "");
-  } catch (e) {}
+  } catch { /* nome fora do padrão: cai no rótulo genérico abaixo */ }
 
   return `Imagem ${index + 1}`;
 };

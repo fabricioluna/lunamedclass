@@ -306,7 +306,7 @@ const AdminLab: React.FC<AdminLabProps> = ({
          <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4 border-b pb-4">
             <div className="flex flex-col gap-2">
               <h3 className="text-xl font-black text-[#003366] uppercase tracking-tighter">Labs em Nuvem</h3>
-              <button onClick={() => { if (confirm(`⚠️ Apagar Labs ${discFilterLab ? 'da disciplina selecionada' : 'de TODAS as disciplinas'}?`)) onClearLab && onClearLab(discFilterLab || undefined); }} className="bg-red-100 text-red-600 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-red-200 transition-all w-fit">Apagar {discFilterLab ? 'da Disciplina' : 'Tudo'} 🗑️</button>
+              <button onClick={() => { if (confirm(`⚠️ Apagar Labs ${discFilterLab ? 'da disciplina selecionada' : 'de TODAS as disciplinas'}?`)) onClearLab?.(discFilterLab || undefined); }} className="bg-red-100 text-red-600 px-3 py-1.5 rounded-lg text-[9px] font-black uppercase tracking-widest hover:bg-red-200 transition-all w-fit">Apagar {discFilterLab ? 'da Disciplina' : 'Tudo'} 🗑️</button>
             </div>
             <div className="flex flex-wrap gap-2">
               <select value={discFilterLab} onChange={e => { setDiscFilterLab(e.target.value); setUnitFilterLab(''); }} className="p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
