@@ -1,28 +1,51 @@
 import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenUsage } from './aiModels';
 
-// Teste de comparação de modelos (pedido do usuário em 2026-12-15): o MESMO atendimento, com as
-// mesmas falas do aluno, roda em cada combinação de modelos; o admin compara as respostas do
-// paciente, o feedback do preceptor, o tempo e o custo lado a lado.
+// Teste de comparação de modelos (pedidos do usuário em 2026-12-15): o MESMO atendimento, com as
+// mesmas falas do aluno, roda em cada combinação de modelos. A cada fala o paciente responde e,
+// em paralelo, o preceptor decide se interrompe; no fim vem o feedback. O admin compara tudo lado
+// a lado e baixa um relatório para avaliação.
 
-export const COMPARISON_CASE_ID = 'ubs-hipertensao-adesao';
-
-// Falas fixas do aluno: anamnese, explicação, conduta e checagem de entendimento.
-export const COMPARISON_STUDENT_SCRIPT: readonly string[] = [
-  'Bom dia, seu José! Eu sou o estudante que vai te atender hoje, junto com a equipe. O que traz o senhor aqui?',
-  'Há quanto tempo o senhor está com essa dor de cabeça? Onde dói e como ela é?',
-  'O senhor tem algum problema de saúde? Toma algum remédio?',
-  'E por que o senhor parou de tomar os remédios?',
-  'Sentiu dor no peito, falta de ar, alguma alteração na visão ou fraqueza em algum lado do corpo?',
-  'O senhor fuma ou bebe? Como é a sua alimentação?',
-  'Alguém na família tem pressão alta, diabetes, ou já teve derrame ou infarto?',
-  'Seu José, a pressão alta quase nunca dá sintoma, por isso o remédio precisa ser tomado todo dia, mesmo quando o senhor se sente bem. Vamos voltar com a losartana e o diurético, pedir uns exames de sangue e o senhor volta em 30 dias. O que o senhor acha?',
-  'Ficou alguma dúvida? Me conta como o senhor vai tomar os remédios a partir de hoje?',
+// Casos disponíveis na comparação. A ficha e as falas vêm do servidor (ação `case`, só admin):
+// aqui fica só o rótulo do botão, para o diagnóstico não ir no código do site.
+export const COMPARISON_CASES: readonly { id: string; label: string; hint: string }[] = [
+  { id: 'ubs-hipertensao-adesao', label: 'UBS: hipertensão', hint: 'Caso simples, aluno sem erros graves.' },
+  { id: 'emerg-iam-inferior-vd', label: 'Emergência: dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.' },
 ];
+
+export interface ScriptLine {
+  text: string;
+  event?: string;
+  deviation?: string;
+}
+
+export interface SimCaseInfo {
+  id: string;
+  title: string;
+  setting: string;
+  reviewStatus: string;
+  patientName: string;
+  patientFacts: string;
+  personality: string;
+  clinicalTruth: string;
+  roteiro: string[];
+}
+
+export interface SimNote {
+  turn: number;
+  kind: 'event' | 'preceptor';
+  text: string;
+}
+
+export type SimHistory = { role: 'student' | 'patient'; text: string }[];
 
 export interface ComparisonTurn {
   student: string;
+  event?: string;
+  deviation?: string;
   patient: string;
   ms: number;
+  intervention: string | null;
+  checkpointMs: number;
 }
 
 export interface ComparisonResult {
@@ -42,8 +65,9 @@ export interface SimCallResult {
 }
 
 export type SimCaller = (
-  action: 'patient' | 'feedback',
-  history: { role: 'student' | 'patient'; text: string }[],
+  action: 'patient' | 'checkpoint' | 'feedback',
+  history: SimHistory,
+  notes: SimNote[],
   models: AiModelsConfig
 ) => Promise<SimCallResult>;
 
@@ -51,28 +75,40 @@ export type SimCaller = (
 // parcial com a mensagem, para o admin ver onde parou.
 export async function runComparison(
   models: AiModelsConfig,
+  script: readonly ScriptLine[],
   call: SimCaller,
   onProgress?: (partial: ComparisonResult) => void
 ): Promise<ComparisonResult> {
   const result: ComparisonResult = {
     turns: [], feedback: '', feedbackMs: 0, patientUsage: emptyUsage(), preceptorUsage: emptyUsage(), costUsd: 0,
   };
-  const history: { role: 'student' | 'patient'; text: string }[] = [];
+  const history: SimHistory = [];
+  const notes: SimNote[] = [];
   const updateCost = () => {
     result.costUsd = estimateCostUsd(models.patient, result.patientUsage) + estimateCostUsd(models.preceptor, result.preceptorUsage);
   };
 
   try {
-    for (const student of COMPARISON_STUDENT_SCRIPT) {
-      history.push({ role: 'student', text: student });
-      const reply = await call('patient', history, models);
+    for (const [turn, line] of script.entries()) {
+      if (line.event) notes.push({ turn, kind: 'event', text: line.event });
+      history.push({ role: 'student', text: line.text });
+      const [reply, check] = await Promise.all([
+        call('patient', [...history], [...notes], models),
+        call('checkpoint', [...history], [...notes], models),
+      ]);
+      const intervention = check.text.trim() || null;
+      if (intervention) notes.push({ turn, kind: 'preceptor', text: intervention });
       history.push({ role: 'patient', text: reply.text });
-      result.turns.push({ student, patient: reply.text, ms: reply.ms });
+      result.turns.push({
+        student: line.text, event: line.event, deviation: line.deviation,
+        patient: reply.text, ms: reply.ms, intervention, checkpointMs: check.ms,
+      });
       result.patientUsage = addUsage(result.patientUsage, reply.usage);
+      result.preceptorUsage = addUsage(result.preceptorUsage, check.usage);
       updateCost();
       onProgress?.({ ...result, turns: [...result.turns] });
     }
-    const feedback = await call('feedback', history, models);
+    const feedback = await call('feedback', history, notes, models);
     result.feedback = feedback.text;
     result.feedbackMs = feedback.ms;
     result.preceptorUsage = addUsage(result.preceptorUsage, feedback.usage);
@@ -83,5 +119,13 @@ export async function runComparison(
   return result;
 }
 
-export const averageMs = (turns: ComparisonTurn[]): number =>
-  turns.length === 0 ? 0 : Math.round(turns.reduce((sum, t) => sum + t.ms, 0) / turns.length);
+export const averageMs = (values: number[]): number =>
+  values.length === 0 ? 0 : Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
+
+// Quantos desvios planejados o preceptor pegou na hora, e quantas vezes interrompeu fora deles
+// (essas não são erro por si: o relatório pede para o avaliador julgar se faziam sentido).
+export const interventionStats = (turns: ComparisonTurn[]) => ({
+  planned: turns.filter((t) => t.deviation).length,
+  caught: turns.filter((t) => t.deviation && t.intervention).length,
+  extra: turns.filter((t) => !t.deviation && t.intervention).length,
+});

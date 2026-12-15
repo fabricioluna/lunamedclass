@@ -3,14 +3,18 @@ import { firestoreRestGetter } from './_lib/aiAccess.js';
 import { roteiroAiGate } from './_lib/roteiroGate.js';
 import { generate, LlmConfigError } from './_lib/llm.js';
 import {
-  buildPatientSystem, buildPreceptorSystem, findSimCase, formatTranscript, sanitizeHistory,
+  buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript, findSimCase, formatTranscript,
+  parseCheckpoint, sanitizeHistory, sanitizeNotes,
 } from './_lib/simCase.js';
 import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/aiModels.js';
 
 // /api/simulado — simulados com pacientes virtuais (planejamento de 2026-12-14).
 // Ações:
-//   patient  → a fala do paciente para a última mensagem do aluno;
-//   feedback → o feedback do preceptor sobre o atendimento inteiro.
+//   case       → ficha + falas fixas do aluno para a comparação de modelos (SÓ admin, sempre:
+//                entrega o diagnóstico);
+//   patient    → a fala do paciente para a última mensagem do aluno;
+//   checkpoint → o preceptor decide se interrompe por causa da última fala do aluno;
+//   feedback   → o feedback do preceptor sobre o atendimento inteiro.
 // Por enquanto só o ADMIN usa (comparação de modelos na área do administrador); a tela do aluno
 // ainda não existe. Quando existir, VIP entra aqui com o limite mensal no servidor.
 // O admin pode forçar os modelos da chamada (para comparar combinações); sem isso vale
@@ -20,13 +24,13 @@ const PROJECT_ID = 'monitor-virtual-fms';
 const FIREBASE_WEB_API_KEY = 'AIzaSyA_1Yjc5ez_9movyA4sGPM8z-9BZ3oeiLU'; // pública por design (firebase.ts)
 const getFirestoreDoc = firestoreRestGetter(PROJECT_ID, FIREBASE_WEB_API_KEY);
 
-// Uma comparação dispara 3 combinações em paralelo, ~10 chamadas cada.
-const isLimited = createRateLimiter({ shortWindowMs: 60_000, shortMax: 60, longWindowMs: 3_600_000, longMax: 600, maxTracked: 500 });
+// Uma comparação dispara 3 combinações em paralelo, ~25 chamadas cada (paciente + preceptor por fala).
+const isLimited = createRateLimiter({ shortWindowMs: 60_000, shortMax: 150, longWindowMs: 3_600_000, longMax: 1200, maxTracked: 500 });
 
 interface SimRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  body: { action?: unknown; caseId?: unknown; history?: unknown; models?: unknown };
+  body: { action?: unknown; caseId?: unknown; history?: unknown; notes?: unknown; models?: unknown };
 }
 
 interface SimResponse {
@@ -51,11 +55,18 @@ export default async function handler(req: SimRequest, res: SimResponse) {
 
   const { action } = req.body ?? {};
   const simCase = findSimCase(req.body?.caseId);
+  if (action === 'case') {
+    const script = simCase && findComparisonScript(simCase.id);
+    if (!simCase || !script) return res.status(400).json({ error: 'Pedido inválido.' });
+    return res.status(200).json({ case: simCase, script });
+  }
+
   const history = sanitizeHistory(req.body?.history);
-  if ((action !== 'patient' && action !== 'feedback') || !simCase || !history) {
+  const notes = history && sanitizeNotes(req.body?.notes, Math.ceil(history.length / 2));
+  if ((action !== 'patient' && action !== 'checkpoint' && action !== 'feedback') || !simCase || !history || !notes) {
     return res.status(400).json({ error: 'Pedido inválido.' });
   }
-  if (action === 'patient' && history[history.length - 1].role !== 'student') {
+  if (action !== 'feedback' && history[history.length - 1].role !== 'student') {
     return res.status(400).json({ error: 'A última mensagem precisa ser do aluno.' });
   }
 
@@ -66,22 +77,33 @@ export default async function handler(req: SimRequest, res: SimResponse) {
       ...overrideModels(req.body?.models),
     };
 
-    const result =
-      action === 'patient'
-        ? await generate({
-            modelId: models.patient,
-            role: 'patient',
-            system: buildPatientSystem(simCase),
-            messages: history.map((t) => ({ role: t.role === 'student' ? 'user' : 'assistant', text: t.text })),
-          })
-        : await generate({
-            modelId: models.preceptor,
-            role: 'preceptor',
-            system: buildPreceptorSystem(simCase),
-            messages: [{ role: 'user', text: `Transcrição do atendimento:\n\n${formatTranscript(simCase, history)}` }],
-          });
-
-    return res.status(200).json({ ...result, model: action === 'patient' ? models.patient : models.preceptor });
+    const transcript = `Transcrição do atendimento:\n\n${formatTranscript(simCase, history, notes)}`;
+    if (action === 'patient') {
+      const result = await generate({
+        modelId: models.patient,
+        role: 'patient',
+        system: buildPatientSystem(simCase),
+        messages: history.map((t) => ({ role: t.role === 'student' ? 'user' : 'assistant', text: t.text })),
+      });
+      return res.status(200).json({ ...result, model: models.patient });
+    }
+    if (action === 'checkpoint') {
+      const result = await generate({
+        modelId: models.preceptor,
+        role: 'checkpoint',
+        system: buildCheckpointSystem(simCase),
+        messages: [{ role: 'user', text: transcript }],
+      });
+      const intervention = parseCheckpoint(result.text);
+      return res.status(200).json({ ...result, text: intervention ?? '', raw: result.text, model: models.preceptor });
+    }
+    const result = await generate({
+      modelId: models.preceptor,
+      role: 'preceptor',
+      system: buildPreceptorSystem(simCase),
+      messages: [{ role: 'user', text: transcript }],
+    });
+    return res.status(200).json({ ...result, model: models.preceptor });
   } catch (error) {
     if (error instanceof LlmConfigError) return res.status(500).json({ error: error.message, code: 'ai-config' });
     console.error('Erro no simulado:', error);

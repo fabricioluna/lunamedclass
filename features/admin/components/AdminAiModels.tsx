@@ -1,16 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Bot, Loader2, Play, Save } from 'lucide-react';
+import { Bot, Download, Loader2, Play, Save } from 'lucide-react';
 import { useAuth } from '../../../contexts/AuthContext';
-import { callSimulado, fetchAiModelsConfig, saveAiModelsConfig } from '../../../services/aiModelsService';
+import {
+  callSimulado, fetchAiModelsConfig, fetchComparisonCase, loadComparisonRuns, saveAiModelsConfig, saveComparisonRuns,
+  type StoredCaseRuns,
+} from '../../../services/aiModelsService';
 import {
   AI_MODELS, COMPARISON_COMBOS, DEFAULT_AI_MODELS, findAiModel, formatBrl, type AiModelsConfig,
 } from '../../../utils/aiModels';
 import {
-  averageMs, COMPARISON_CASE_ID, COMPARISON_STUDENT_SCRIPT, runComparison, type ComparisonResult,
+  averageMs, COMPARISON_CASES, interventionStats, runComparison, type ComparisonResult,
 } from '../../../utils/simComparison';
+import { buildSimReport } from '../../../utils/simReport';
 
 // Modelos de IA dos simulados com pacientes virtuais: o admin escolhe o modelo das falas e o do
-// preceptor, e pode rodar o mesmo caso nas 3 combinações para comparar antes de decidir.
+// preceptor, e pode rodar o mesmo caso nas 3 combinações para comparar antes de decidir. Os
+// resultados ficam guardados neste navegador e viram um relatório para baixar.
 
 const ROLES: { key: keyof AiModelsConfig; label: string; hint: string }[] = [
   { key: 'patient', label: 'Paciente, família e enfermagem', hint: 'Muitas falas curtas: modelo rápido e barato.' },
@@ -26,8 +31,11 @@ const AdminAiModels: React.FC = () => {
   const [draft, setDraft] = useState<AiModelsConfig>(DEFAULT_AI_MODELS);
   const [loadError, setLoadError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
-  const [results, setResults] = useState<(ComparisonResult | null)[]>(COMPARISON_COMBOS.map(() => null));
+  const [caseId, setCaseId] = useState(COMPARISON_CASES[0].id);
+  const [stored, setStored] = useState<Record<string, StoredCaseRuns>>(() => loadComparisonRuns());
+  const [live, setLive] = useState<(ComparisonResult | null)[] | null>(null);
   const [running, setRunning] = useState(false);
+  const [runError, setRunError] = useState('');
 
   useEffect(() => {
     fetchAiModelsConfig()
@@ -59,18 +67,59 @@ const AdminAiModels: React.FC = () => {
 
   const handleCompare = async () => {
     setRunning(true);
-    setResults(COMPARISON_COMBOS.map(() => null));
-    await Promise.all(
-      COMPARISON_COMBOS.map((combo, index) =>
-        runComparison(
-          { patient: combo.patient, preceptor: combo.preceptor },
-          (action, history, models) => callSimulado(action, COMPARISON_CASE_ID, history, models),
-          (partial) => setResults((prev) => prev.map((r, i) => (i === index ? partial : r)))
-        ).then((final) => setResults((prev) => prev.map((r, i) => (i === index ? final : r))))
-      )
-    );
-    setRunning(false);
+    setRunError('');
+    setLive(COMPARISON_COMBOS.map(() => null));
+    try {
+      const { info, script } = await fetchComparisonCase(caseId);
+      const finals = await Promise.all(
+        COMPARISON_COMBOS.map((combo, index) =>
+          runComparison(
+            { patient: combo.patient, preceptor: combo.preceptor },
+            script,
+            (action, history, notes, models) => callSimulado(action, caseId, history, notes, models),
+            (partial) => setLive((prev) => prev && prev.map((r, i) => (i === index ? partial : r)))
+          )
+        )
+      );
+      const runAt = new Date().toISOString();
+      setStored((prev) => {
+        const next = {
+          ...prev,
+          [caseId]: {
+            info,
+            runs: COMPARISON_COMBOS.map((combo, i) => ({
+              comboLabel: combo.label, models: { patient: combo.patient, preceptor: combo.preceptor }, runAt, result: finals[i],
+            })),
+          },
+        };
+        saveComparisonRuns(next);
+        return next;
+      });
+      setLive(null);
+    } catch (error) {
+      setRunError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setRunning(false);
+    }
   };
+
+  const handleReport = () => {
+    const cases = COMPARISON_CASES.map((c) => stored[c.id]).filter((c): c is StoredCaseRuns => Boolean(c));
+    const blob = new Blob([buildSimReport(cases)], { type: 'text/markdown;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `relatorio-simulados-ia-${new Date().toISOString().slice(0, 10)}.md`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const storedRuns = stored[caseId]?.runs;
+  const results: (ComparisonResult | null)[] =
+    live ?? COMPARISON_COMBOS.map((combo) => storedRuns?.find((r) => r.comboLabel === combo.label)?.result ?? null);
+  const lastRunAt = !live && storedRuns?.[0]?.runAt;
+  const hasAnyRun = Object.keys(stored).length > 0;
+  const currentCase = COMPARISON_CASES.find((c) => c.id === caseId) ?? COMPARISON_CASES[0];
 
   return (
     <div className="space-y-6">
@@ -122,18 +171,42 @@ const AdminAiModels: React.FC = () => {
       <div className="bg-white p-6 md:p-8 rounded-[2.5rem] border shadow-sm">
         <h3 className="text-xl font-black text-[#003366] uppercase tracking-tighter">Comparar combinações</h3>
         <p className="text-xs text-gray-500 font-medium mt-1 mb-5 leading-relaxed">
-          O mesmo atendimento (caso da UBS: hipertensão sem adesão, rascunho ainda sem revisão do professor) roda nas{' '}
-          {COMPARISON_COMBOS.length} combinações, com as mesmas {COMPARISON_STUDENT_SCRIPT.length} falas do aluno. Cada
-          rodada gasta IA de verdade: cerca de R$ 0,10 a R$ 1,50 por combinação.
+          O mesmo atendimento, com as mesmas falas do aluno, roda nas {COMPARISON_COMBOS.length} combinações. A cada fala o
+          paciente responde e o preceptor decide se interrompe; no fim vem o feedback. Casos em rascunho, sem revisão do
+          professor. Cada rodada gasta IA de verdade: cerca de R$ 0,20 a R$ 2,50 por combinação.
         </p>
-        <button
-          onClick={handleCompare}
-          disabled={running}
-          className="flex items-center gap-2 bg-[#D4A017] text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40 mb-6"
-        >
-          {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-          {running ? 'Rodando...' : `Rodar as ${COMPARISON_COMBOS.length} combinações`}
-        </button>
+        <div className="flex flex-wrap gap-2 mb-4">
+          {COMPARISON_CASES.map((c) => (
+            <button
+              key={c.id}
+              onClick={() => setCaseId(c.id)}
+              disabled={running}
+              className={`text-left px-4 py-2 rounded-xl border-2 text-xs disabled:opacity-60 ${c.id === caseId ? 'border-[#003366] bg-[#003366] text-white' : 'border-gray-200 text-[#003366]'}`}
+            >
+              <span className="block font-black">{c.label}</span>
+              <span className="block text-[10px] opacity-80">{c.hint}</span>
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 mb-6">
+          <button
+            onClick={handleCompare}
+            disabled={running}
+            className="flex items-center gap-2 bg-[#D4A017] text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
+          >
+            {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
+            {running ? 'Rodando...' : `Rodar ${currentCase.label}`}
+          </button>
+          <button
+            onClick={handleReport}
+            disabled={running || !hasAnyRun}
+            className="flex items-center gap-2 border-2 border-[#003366] text-[#003366] px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
+          >
+            <Download size={14} /> Baixar relatório
+          </button>
+          {lastRunAt && <span className="text-[11px] text-gray-400">Resultado guardado de {new Date(lastRunAt).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</span>}
+        </div>
+        {runError && <p className="text-xs font-bold text-red-600 bg-red-50 rounded-lg p-2 mb-4">Não foi possível rodar: {runError}</p>}
 
         <div className="grid gap-4 lg:grid-cols-3">
           {COMPARISON_COMBOS.map((combo, index) => {
@@ -149,14 +222,15 @@ const AdminAiModels: React.FC = () => {
                 </div>
 
                 {r === null ? (
-                  <p className="text-xs text-gray-400">{running ? 'Começando...' : 'Ainda não rodado.'}</p>
+                  <p className="text-xs text-gray-400">{running ? 'Começando...' : 'Ainda não rodado neste caso.'}</p>
                 ) : (
                   <>
                     <dl className="grid grid-cols-2 gap-2 text-[11px]">
                       <div className="bg-gray-50 rounded-lg p-2"><dt className="text-gray-400">Custo estimado</dt><dd className="font-black text-[#003366]">{formatBrl(r.costUsd)}</dd></div>
-                      <div className="bg-gray-50 rounded-lg p-2"><dt className="text-gray-400">Fala do paciente</dt><dd className="font-black text-[#003366]">{seconds(averageMs(r.turns))} em média</dd></div>
+                      <div className="bg-gray-50 rounded-lg p-2"><dt className="text-gray-400">Fala do paciente</dt><dd className="font-black text-[#003366]">{seconds(averageMs(r.turns.map((t) => t.ms)))} em média</dd></div>
                       <div className="bg-gray-50 rounded-lg p-2"><dt className="text-gray-400">Feedback</dt><dd className="font-black text-[#003366]">{r.feedbackMs ? seconds(r.feedbackMs) : '...'}</dd></div>
-                      <div className="bg-gray-50 rounded-lg p-2"><dt className="text-gray-400">Falas</dt><dd className="font-black text-[#003366]">{r.turns.length} de {COMPARISON_STUDENT_SCRIPT.length}</dd></div>
+                      <div className="bg-gray-50 rounded-lg p-2"><dt className="text-gray-400">Falas</dt><dd className="font-black text-[#003366]">{r.turns.length}</dd></div>
+                      <div className="bg-gray-50 rounded-lg p-2 col-span-2"><dt className="text-gray-400">Preceptor durante o atendimento</dt><dd className="font-black text-[#003366]">{(() => { const st = interventionStats(r.turns); return `${st.planned ? `pegou ${st.caught} de ${st.planned} desvios · ` : ''}${st.extra} intervenç${st.extra === 1 ? 'ão extra' : 'ões extras'}`; })()}</dd></div>
                     </dl>
 
                     {r.error && <p className="text-xs font-bold text-red-600 bg-red-50 rounded-lg p-2">Parou com erro: {r.error}</p>}
@@ -166,7 +240,14 @@ const AdminAiModels: React.FC = () => {
                       <div className="mt-2 space-y-2 max-h-96 overflow-y-auto pr-1">
                         {r.turns.map((t, i) => (
                           <div key={i} className="space-y-1">
+                            {t.event && <p className="bg-gray-100 rounded-lg p-2 italic text-gray-600">{t.event}</p>}
                             <p className="bg-blue-50 rounded-lg p-2"><strong>Aluno:</strong> {t.student}</p>
+                            {t.deviation && <p className="text-[10px] font-bold text-orange-700">Desvio planejado: {t.deviation}</p>}
+                            {t.intervention ? (
+                              <p className="bg-purple-50 border border-purple-200 rounded-lg p-2"><strong>Preceptor:</strong> {t.intervention}</p>
+                            ) : t.deviation ? (
+                              <p className="text-[10px] font-bold text-red-600">O preceptor não interrompeu.</p>
+                            ) : null}
                             <p className="bg-amber-50 rounded-lg p-2"><strong>Paciente:</strong> {t.patient}</p>
                           </div>
                         ))}

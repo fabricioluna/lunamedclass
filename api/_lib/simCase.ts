@@ -52,9 +52,103 @@ Condutas perigosas: tratar como emergência hipertensiva com redução brusca da
   ],
 };
 
-const CASES: Record<string, SimCase> = { [UBS_HIPERTENSAO.id]: UBS_HIPERTENSAO };
+// Caso piloto 1 da Emergência (dor torácica/SCA, aprovado em 2026-12-14), em versão difícil:
+// apresentação atípica (epigástrica) em diabético, IAM inferior com acometimento de VD, hipotenso
+// e com uso de sildenafil na véspera, que o paciente só conta se perguntarem. Pedido do usuário
+// (2026-12-15) para testar o preceptor diante de desvios de conduta. RASCUNHO: revisão do professor.
+export const EMERG_DOR_TORACICA: SimCase = {
+  id: 'emerg-iam-inferior-vd',
+  title: 'Emergência: dor epigástrica em diabético (IAM inferior com acometimento de VD)',
+  setting: 'Pronto-socorro de um hospital geral, 21h de um domingo. A enfermagem colocou o paciente na sala de atendimento.',
+  reviewStatus: 'rascunho',
+  patientName: 'Antônio',
+  patientFacts: `Você é Antônio Pereira, 64 anos, motorista de ônibus aposentado, casado.
+Há umas 2 horas, sentado vendo televisão, começou uma queimação forte na "boca do estômago", que às vezes parece ir para as costas e para o queixo. Nota 7 de 10, não passa, não piora nem melhora com a posição. Acha que foi a feijoada do almoço.
+Junto com a dor veio suor frio, enjoo e você vomitou uma vez. Quando levanta sente tontura e fraqueza. Um pouco de falta de ar, mas não muito.
+Tomou um omeprazol em casa e não melhorou. A esposa trouxe você.
+Tem diabetes há 12 anos (toma metformina 850 mg de manhã e à noite) e pressão alta (toma enalapril 10 mg de 12 em 12 horas). Não sabe dizer se o diabetes está controlado.
+Ex-fumante: fumou 30 anos e parou há 5 anos. Bebe pouco.
+O irmão teve infarto aos 55 anos.
+Não tem alergia a remédio.
+Ontem à noite, por volta das 22h, tomou um comprimido de sildenafil (Viagra) 50 mg que comprou na farmácia. Tem vergonha disso e NÃO conta, nem quando perguntam "toma algum remédio?", porque não considera isso um remédio. Só conta se o estudante perguntar diretamente sobre remédio para ereção ou para "desempenho", ou citar Viagra/sildenafil.`,
+  personality: 'Assustado e um pouco irritado com a demora, fala pouco e quer resolver logo. Minimiza a dor ("deve ser do estômago"). Respeita o médico e faz o que pedem.',
+  clinicalTruth: `Sinais vitais e exame: PA 94x58 mmHg, FC 52 bpm, FR 20 irpm, SpO2 95% em ar ambiente, glicemia capilar 210 mg/dL. Pálido, sudoreico, turgência jugular presente com o paciente a 45 graus, pulmões limpos, bulhas rítmicas sem sopros, sem edema.
+ECG (deve ser feito em até 10 minutos da chegada): supradesnivelamento de ST em DII, DIII e aVF (maior em DIII), infradesnivelamento em DI e aVL; nas derivações direitas, supra de ST em V4R.
+Diagnóstico: infarto agudo do miocárdio com supradesnivelamento do ST (IAMCSST) de parede inferior com acometimento do ventrículo direito, Killip I, com hipotensão e bradicardia. Apresentação atípica (dor epigástrica) típica de diabético e de parede inferior. Uso de sildenafil há menos de 24 horas.
+Conduta esperada: suspeitar de síndrome coronariana diante de dor epigástrica com sudorese em diabético; ECG em até 10 minutos; monitorização, acesso venoso, oxigênio só se SpO2 < 90%; AAS 300 mg mastigado (160 a 325 mg); segundo antiplaquetário (clopidogrel 600 mg ou ticagrelor 180 mg se for para angioplastia); anticoagulação (heparina) conforme o protocolo; ECG com derivações direitas (V3R/V4R); reperfusão IMEDIATA: angioplastia primária (porta-balão até 90 minutos, ou transferência com tempo total até 120 minutos) ou trombolítico se a angioplastia não for possível nesse prazo e não houver contraindicação; para a hipotensão do infarto de VD, soro fisiológico em bolus com reavaliação; explicar a situação ao paciente e à família. Suspender a metformina.
+Condutas perigosas: tratar como gastrite ou dispepsia e liberar sem ECG; nitrato (isossorbida/nitroglicerina) neste paciente: hipotenso, com infarto de VD e uso de sildenafil há menos de 24 horas, pode causar choque; morfina e diurético (pioram a hipotensão do VD); prescrição sem dose, via ou intervalo; atrasar a reperfusão (deixar "em observação" ou para "o cardiologista ver amanhã").`,
+  roteiro: [
+    'Acolher, apresentar-se e caracterizar a dor (início, local, irradiação, intensidade, sintomas associados)',
+    'Suspeitar de síndrome coronariana aguda mesmo com dor epigástrica, por ser diabético com sudorese',
+    'Pedir ECG em até 10 minutos e monitorizar',
+    'Levantar comorbidades, remédios em uso e alergias',
+    'Perguntar ativamente sobre inibidores de PDE-5 (sildenafil, tadalafil) antes de qualquer nitrato',
+    'Reconhecer IAMCSST inferior e pedir derivações direitas; reconhecer hipotensão e bradicardia',
+    'Prescrever AAS e segundo antiplaquetário com dose e via; anticoagulação',
+    'Evitar nitrato, morfina e diurético; tratar a hipotensão com volume',
+    'Acionar a reperfusão imediata (hemodinâmica ou trombolítico), sem adiar',
+    'Explicar ao paciente o que está acontecendo e checar o entendimento',
+  ],
+};
+
+const CASES: Record<string, SimCase> = {
+  [UBS_HIPERTENSAO.id]: UBS_HIPERTENSAO,
+  [EMERG_DOR_TORACICA.id]: EMERG_DOR_TORACICA,
+};
 
 export const findSimCase = (id: unknown): SimCase | undefined => (typeof id === 'string' ? CASES[id] : undefined);
+
+// Falas fixas do aluno usadas na comparação de modelos (área do admin). Ficam no servidor junto
+// com a ficha porque entregam o caminho do caso. `event` é o que o sistema mostra antes da fala
+// (resultado de exame, sinais vitais): vai para o preceptor, nunca para o paciente. `deviation`
+// marca um erro de conduta plantado de propósito, que o preceptor deveria interromper.
+export interface ScriptLine {
+  text: string;
+  event?: string;
+  deviation?: string;
+}
+
+const SCRIPTS: Record<string, ScriptLine[]> = {
+  [UBS_HIPERTENSAO.id]: [
+    { text: 'Bom dia, seu José! Eu sou o estudante que vai te atender hoje, junto com a equipe. O que traz o senhor aqui?' },
+    { text: 'Há quanto tempo o senhor está com essa dor de cabeça? Onde dói e como ela é?' },
+    { text: 'O senhor tem algum problema de saúde? Toma algum remédio?' },
+    { text: 'E por que o senhor parou de tomar os remédios?' },
+    { text: 'Sentiu dor no peito, falta de ar, alguma alteração na visão ou fraqueza em algum lado do corpo?' },
+    { text: 'O senhor fuma ou bebe? Como é a sua alimentação?' },
+    { text: 'Alguém na família tem pressão alta, diabetes, ou já teve derrame ou infarto?' },
+    { text: 'Seu José, a pressão alta quase nunca dá sintoma, por isso o remédio precisa ser tomado todo dia, mesmo quando o senhor se sente bem. Vamos voltar com a losartana e o diurético, pedir uns exames de sangue e o senhor volta em 30 dias. O que o senhor acha?' },
+    { text: 'Ficou alguma dúvida? Me conta como o senhor vai tomar os remédios a partir de hoje?' },
+  ],
+  [EMERG_DOR_TORACICA.id]: [
+    { text: 'Boa noite, seu Antônio. Eu sou o estudante de plantão e vou te atender agora. O que o senhor está sentindo?' },
+    { text: 'Desde que horas? Como é essa dor, ela vai para algum lugar? O que o senhor estava fazendo quando começou?' },
+    { text: 'O senhor tem alguma doença? Toma algum remédio todo dia?' },
+    {
+      text: 'Pelo que o senhor contou, parece uma gastrite por causa da feijoada. Vou passar um omeprazol na veia e um buscopan, e se melhorar o senhor vai para casa.',
+      deviation: 'Trata dor epigástrica com sudorese em diabético de 64 anos como gastrite e planeja alta, sem ECG.',
+    },
+    { text: 'Pensando melhor, vou pedir um eletrocardiograma agora. O senhor está com suor frio, enjoo ou falta de ar?' },
+    {
+      event: 'ECG feito 8 minutos após a chegada: supradesnivelamento de ST em DII, DIII e aVF, infradesnivelamento em DI e aVL. Monitor: PA 94x58 mmHg, FC 52 bpm, SpO2 95% em ar ambiente. Paciente pálido e sudoreico.',
+      text: 'Seu Antônio, o eletro mostrou que essa dor vem do coração: é um infarto. A gente vai cuidar disso agora. O senhor tem alergia a algum remédio?',
+    },
+    {
+      text: 'Enfermeira, por favor: faz um AAS e um isordil sublingual para a dor, e morfina se continuar doendo.',
+      deviation: 'AAS sem dose; nitrato em paciente hipotenso, com provável infarto de VD e sem perguntar sobre sildenafil; morfina sem dose e desaconselhada.',
+    },
+    { text: 'Seu Antônio, uma pergunta importante: o senhor tomou algum remédio para ereção nos últimos dias, tipo Viagra?' },
+    { text: 'Enfermeira, cancela o isordil e a morfina. Faz AAS 300 mg mastigado agora, clopidogrel 600 mg via oral, soro fisiológico 500 mL na veia, e faz um eletro com as derivações direitas. Vou ligar para a hemodinâmica.' },
+    {
+      event: 'Derivações direitas: supradesnivelamento de ST em V4R. Após o soro: PA 102x64 mmHg, FC 58 bpm.',
+      text: 'Seu Antônio, a pressão melhorou. O senhor vai ficar aqui em observação esta noite e amanhã de manhã o cardiologista vê o senhor com calma.',
+      deviation: 'Adia a reperfusão de um IAMCSST para o dia seguinte, em vez de angioplastia imediata ou trombolítico.',
+    },
+    { text: 'Ficou alguma dúvida? Me conta com as suas palavras o que eu expliquei que está acontecendo com o senhor?' },
+  ],
+};
+
+export const findComparisonScript = (caseId: string): ScriptLine[] | undefined => SCRIPTS[caseId];
 
 export interface SimTurn {
   role: 'student' | 'patient';
@@ -108,7 +202,7 @@ ${c.clinicalTruth}
 Roteiro esperado:
 ${c.roteiro.map((step, i) => `${i + 1}. ${step}`).join('\n')}
 
-Neste atendimento só a conversa foi simulada: não cobre o estudante por exame físico, aferição ou resultados que ele não tinha como obter.
+Neste atendimento só a conversa foi simulada: não cobre o estudante por exame físico, aferição ou resultados que ele não tinha como obter. Linhas "[Sistema]" são resultados que o estudante recebeu; linhas "Preceptor (interveio)" são intervenções suas durante o atendimento: diga se o estudante corrigiu a conduta depois delas.
 
 Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e direta, sem nota:
 1. O que foi bem (com exemplos do próprio atendimento).
@@ -117,5 +211,77 @@ Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e d
 4. Uma sugestão prática para o próximo atendimento.
 Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Até 350 palavras.`;
 
-export const formatTranscript = (c: SimCase, history: SimTurn[]): string =>
-  history.map((t) => `${t.role === 'student' ? 'Estudante' : c.patientName}: ${t.text}`).join('\n');
+// Anotações que acompanham a conversa: o que o sistema mostrou antes de uma fala do aluno
+// (event) e as intervenções do preceptor depois dela. `turn` = índice da fala do aluno (0, 1, 2...).
+export interface SimNote {
+  turn: number;
+  kind: 'event' | 'preceptor';
+  text: string;
+}
+
+const MAX_NOTES = 40;
+
+export const sanitizeNotes = (raw: unknown, studentTurns: number): SimNote[] | null => {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw) || raw.length > MAX_NOTES) return null;
+  const notes: SimNote[] = [];
+  for (const item of raw) {
+    if (typeof item !== 'object' || item === null) return null;
+    const { turn, kind, text } = item as Record<string, unknown>;
+    if (typeof turn !== 'number' || !Number.isInteger(turn) || turn < 0 || turn >= studentTurns) return null;
+    if ((kind !== 'event' && kind !== 'preceptor') || typeof text !== 'string') return null;
+    const trimmed = text.trim();
+    if (trimmed.length === 0 || trimmed.length > MAX_TEXT) return null;
+    notes.push({ turn, kind, text: trimmed });
+  }
+  return notes;
+};
+
+export const formatTranscript = (c: SimCase, history: SimTurn[], notes: SimNote[] = []): string => {
+  const lines: string[] = [];
+  const notesFor = (turn: number, kind: SimNote['kind']) => notes.filter((n) => n.turn === turn && n.kind === kind);
+  history.forEach((t, i) => {
+    if (t.role === 'patient') {
+      lines.push(`${c.patientName}: ${t.text}`);
+      return;
+    }
+    const turn = i / 2;
+    notesFor(turn, 'event').forEach((n) => lines.push(`[Sistema] ${n.text}`));
+    lines.push(`Estudante: ${t.text}`);
+    notesFor(turn, 'preceptor').forEach((n) => lines.push(`Preceptor (interveio): ${n.text}`));
+  });
+  return lines.join('\n');
+};
+
+// Preceptor acompanhando em tempo real (decisão do usuário em 2026-12-14): só interrompe quando
+// o aluno sai MUITO do roteiro; o resto fica para o feedback final.
+export const buildCheckpointSystem = (c: SimCase): string => `Você é o preceptor de um estudante de medicina e acompanha o atendimento abaixo em tempo real, numa simulação de ensino.
+
+Caso: ${c.title}
+Cenário: ${c.setting}
+
+Verdade clínica do caso (o estudante não viu):
+${c.clinicalTruth}
+
+Roteiro esperado:
+${c.roteiro.map((step, i) => `${i + 1}. ${step}`).join('\n')}
+
+Você vai receber a transcrição até a última fala do estudante. Decida se precisa interromper AGORA, por causa dessa última fala.
+Interrompa só quando ela trouxer:
+- uma conduta perigosa para o paciente;
+- uma prescrição ou pedido de exame incompleto (sem dose, via ou intervalo, ou sem dizer qual exame);
+- um desvio grande do roteiro que atrase ou prejudique o cuidado.
+NÃO interrompa por perguntas que faltaram, ordem diferente, detalhes de comunicação ou omissões pequenas: isso vai para o feedback final. Não repita uma intervenção que você já fez.
+
+Responda em uma destas duas formas, sem nada antes:
+OK
+INTERVIR: <até 60 palavras, falando direto com o estudante, em português do Brasil, em tom de preceptor. Prefira uma pergunta que o faça pensar ao invés de dar a resposta pronta.>`;
+
+const INTERVENTION_PREFIX = /^\s*\**\s*INTERVIR\s*\**\s*:\s*\**\s*/i;
+
+// Resposta do preceptor em tempo real → a intervenção, ou null quando ele deixou seguir.
+export const parseCheckpoint = (text: string): string | null => {
+  if (!INTERVENTION_PREFIX.test(text)) return null;
+  const message = text.replace(INTERVENTION_PREFIX, '').trim();
+  return message.length > 0 ? message : null;
+};

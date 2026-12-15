@@ -1,31 +1,40 @@
 import { describe, expect, it, vi } from 'vitest';
-import { COMPARISON_STUDENT_SCRIPT, averageMs, runComparison, type SimCaller } from './simComparison';
+import { averageMs, interventionStats, runComparison, type ScriptLine, type SimCaller } from './simComparison';
 
 const models = { patient: 'claude-haiku-5-5', preceptor: 'claude-opus-5-5' };
 const usage = { input: 1000, cacheRead: 0, output: 100 };
+const script: ScriptLine[] = [
+  { text: 'Boa noite, o que houve?' },
+  { text: 'Vou passar omeprazol e mandar para casa.', deviation: 'trata como gastrite' },
+  { text: 'Vou pedir um ECG.', event: 'Monitor: PA 94x58' },
+];
 
 describe('runComparison', () => {
-  it('manda o histórico inteiro a cada fala e termina com o feedback', async () => {
-    const seen: number[] = [];
-    const call: SimCaller = vi.fn(async (action, history) => {
+  it('a cada fala chama paciente e preceptor com o histórico, e termina com o feedback', async () => {
+    const calls: { action: string; len: number; notes: string[] }[] = [];
+    const call: SimCaller = async (action, history, notes) => {
+      calls.push({ action, len: history.length, notes: notes.map((n) => `${n.turn}:${n.kind}`) });
       if (action === 'patient') {
-        seen.push(history.length);
         expect(history[history.length - 1].role).toBe('student');
         return { text: `resposta ${history.length}`, usage, ms: 1000 };
       }
+      if (action === 'checkpoint') return { text: history.length === 3 ? 'Tem certeza? Pense no ECG.' : '', usage, ms: 2000 };
       return { text: 'bom trabalho', usage, ms: 5000 };
-    });
+    };
 
-    const result = await runComparison(models, call);
+    const result = await runComparison(models, script, call);
 
-    const n = COMPARISON_STUDENT_SCRIPT.length;
-    expect(seen).toEqual(Array.from({ length: n }, (_, i) => 2 * i + 1));
-    expect(result.turns).toHaveLength(n);
+    expect(calls.filter((c) => c.action === 'patient').map((c) => c.len)).toEqual([1, 3, 5]);
+    // A intervenção da fala 2 e o evento da fala 3 chegam ao preceptor na fala 3 e no feedback.
+    expect(calls.find((c) => c.action === 'checkpoint' && c.len === 5)?.notes).toEqual(['1:preceptor', '2:event']);
+    expect(calls.at(-1)).toEqual({ action: 'feedback', len: 6, notes: ['1:preceptor', '2:event'] });
+    expect(result.turns.map((t) => t.intervention)).toEqual([null, 'Tem certeza? Pense no ECG.', null]);
+    expect(result.turns[2].event).toBe('Monitor: PA 94x58');
     expect(result.feedback).toBe('bom trabalho');
-    expect(result.feedbackMs).toBe(5000);
-    expect(result.patientUsage.input).toBe(1000 * n);
+    expect(result.preceptorUsage.input).toBe(1000 * 4);
     expect(result.costUsd).toBeGreaterThan(0);
     expect(result.error).toBeUndefined();
+    expect(interventionStats(result.turns)).toEqual({ planned: 1, caught: 1, extra: 0 });
   });
 
   it('erro no meio devolve o parcial com a mensagem', async () => {
@@ -37,18 +46,32 @@ describe('runComparison', () => {
     };
     const progress = vi.fn();
 
-    const result = await runComparison(models, call, progress);
+    const result = await runComparison(models, script, call, progress);
 
-    expect(result.turns).toHaveLength(2);
+    expect(result.turns).toHaveLength(1);
     expect(result.feedback).toBe('');
     expect(result.error).toContain('Anthropic');
-    expect(progress).toHaveBeenCalledTimes(2);
+    expect(progress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('interventionStats', () => {
+  it('separa desvios pegos de intervenções extras', () => {
+    const turn = { student: '', patient: '', ms: 0, checkpointMs: 0 };
+    expect(
+      interventionStats([
+        { ...turn, deviation: 'a', intervention: 'x' },
+        { ...turn, deviation: 'b', intervention: null },
+        { ...turn, intervention: 'y' },
+        { ...turn, intervention: null },
+      ])
+    ).toEqual({ planned: 2, caught: 1, extra: 1 });
   });
 });
 
 describe('averageMs', () => {
-  it('média arredondada, 0 sem falas', () => {
+  it('média arredondada, 0 sem valores', () => {
     expect(averageMs([])).toBe(0);
-    expect(averageMs([{ student: '', patient: '', ms: 1000 }, { student: '', patient: '', ms: 2001 }])).toBe(1501);
+    expect(averageMs([1000, 2001])).toBe(1501);
   });
 });

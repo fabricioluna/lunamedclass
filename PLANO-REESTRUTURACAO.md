@@ -2713,8 +2713,16 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
 - Admin → **Modelos de IA**: escolher os modelos e rodar o mesmo caso (UBS hipertensão sem adesão,
   9 falas fixas do aluno, `utils/simComparison.ts`) nas 3 combinações, lado a lado, com tempo e custo.
 - Caso piloto 1 é **rascunho**: revisão do professor pendente.
-- **Pendente do usuário:** criar a chave da Anthropic e cadastrar `ANTHROPIC_API_KEY` na Vercel
-  (sem ela, as 2 combinações com Claude param com aviso; a do Gemini funciona).
+- Chave `ANTHROPIC_API_KEY` cadastrada pelo usuário na Vercel (Production + Preview) em 2026-12-15;
+  a primeira comparação (caso UBS) rodou.
+- 2026-12-15 (2ª rodada): caso difícil **Emergência: IAM inferior com VD** (dor epigástrica em
+  diabético, hipotenso, sildenafil escondido) com 3 desvios de conduta plantados nas falas do aluno.
+  **Preceptor em tempo real** (ação `checkpoint`): a cada fala decide `OK` ou `INTERVIR:`, em
+  paralelo à fala do paciente; só interrompe em conduta perigosa, prescrição incompleta ou desvio
+  grande. Ficha + falas do aluno saem do servidor pela ação `case` (só admin), para o diagnóstico não
+  ir no código do site. Resultados ficam no navegador do admin (localStorage, sem coleção nova) e
+  viram um **relatório .md** (`utils/simReport.ts`) com ficha, conversas, intervenções, feedback,
+  resumo de custo/tempo/desvios e tabelas de avaliação para Claude, usuário, professor e outra IA.
 
 ---
 

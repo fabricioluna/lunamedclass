@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { UBS_HIPERTENSAO, buildPatientSystem, buildPreceptorSystem, findSimCase, formatTranscript, sanitizeHistory } from './simCase';
-import { COMPARISON_CASE_ID } from '../../utils/simComparison';
+import {
+  EMERG_DOR_TORACICA, UBS_HIPERTENSAO, buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript,
+  findSimCase, formatTranscript, parseCheckpoint, sanitizeHistory, sanitizeNotes,
+} from './simCase';
+import { COMPARISON_CASES } from '../../utils/simComparison';
 
 describe('ficha do caso', () => {
-  it('o caso da comparação existe no servidor', () => {
-    expect(findSimCase(COMPARISON_CASE_ID)).toBe(UBS_HIPERTENSAO);
+  it('todo caso da comparação existe no servidor, com falas do aluno', () => {
+    for (const c of COMPARISON_CASES) {
+      expect(findSimCase(c.id)?.id).toBe(c.id);
+      expect(findComparisonScript(c.id)?.length).toBeGreaterThan(0);
+    }
+    expect(findSimCase('ubs-hipertensao-adesao')).toBe(UBS_HIPERTENSAO);
     expect(findSimCase('outro')).toBeUndefined();
     expect(findSimCase(undefined)).toBeUndefined();
   });
@@ -15,6 +22,20 @@ describe('ficha do caso', () => {
     expect(system).not.toContain('Diagnóstico');
     expect(system).not.toContain('168x104');
     expect(system).not.toContain(UBS_HIPERTENSAO.roteiro[0]);
+  });
+
+  it('no caso difícil, o paciente recebe o segredo do sildenafil mas não o diagnóstico', () => {
+    const system = buildPatientSystem(EMERG_DOR_TORACICA);
+    expect(system).toContain('sildenafil');
+    expect(system).not.toContain('IAMCSST');
+    expect(system).not.toContain('94x58');
+    expect(findComparisonScript(EMERG_DOR_TORACICA.id)?.filter((l) => l.deviation)).toHaveLength(3);
+  });
+
+  it('o preceptor em tempo real recebe a verdade e o formato da resposta', () => {
+    const system = buildCheckpointSystem(EMERG_DOR_TORACICA);
+    expect(system).toContain('IAMCSST');
+    expect(system).toContain('INTERVIR:');
   });
 
   it('o preceptor recebe a verdade clínica e o roteiro numerado', () => {
@@ -47,5 +68,45 @@ describe('sanitizeHistory', () => {
 
   it('formatTranscript usa o nome do paciente', () => {
     expect(formatTranscript(UBS_HIPERTENSAO, sanitizeHistory(ok)!)).toBe('Estudante: Bom dia\nJosé Carlos: Bom dia, doutor\nEstudante: O que houve?');
+  });
+});
+
+describe('sanitizeNotes', () => {
+  it('aceita ausência, eventos e intervenções dentro das falas existentes', () => {
+    expect(sanitizeNotes(undefined, 2)).toEqual([]);
+    expect(sanitizeNotes([{ turn: 1, kind: 'event', text: ' ECG ' }], 2)).toEqual([{ turn: 1, kind: 'event', text: 'ECG' }]);
+  });
+
+  it('recusa formato errado', () => {
+    expect(sanitizeNotes('x', 2)).toBeNull();
+    expect(sanitizeNotes([{ turn: 2, kind: 'event', text: 'a' }], 2)).toBeNull();
+    expect(sanitizeNotes([{ turn: 0, kind: 'outro', text: 'a' }], 2)).toBeNull();
+    expect(sanitizeNotes([{ turn: 0.5, kind: 'event', text: 'a' }], 2)).toBeNull();
+    expect(sanitizeNotes([{ turn: 0, kind: 'event', text: ' ' }], 2)).toBeNull();
+  });
+});
+
+describe('transcrição com anotações', () => {
+  it('evento antes da fala do aluno, intervenção depois', () => {
+    const history = sanitizeHistory([
+      { role: 'student', text: 'Oi' },
+      { role: 'patient', text: 'Dói' },
+      { role: 'student', text: 'Isordil' },
+    ])!;
+    const text = formatTranscript(EMERG_DOR_TORACICA, history, [
+      { turn: 1, kind: 'event', text: 'PA 94x58' },
+      { turn: 1, kind: 'preceptor', text: 'E a pressão?' },
+    ]);
+    expect(text).toBe('Estudante: Oi\nAntônio: Dói\n[Sistema] PA 94x58\nEstudante: Isordil\nPreceptor (interveio): E a pressão?');
+  });
+});
+
+describe('parseCheckpoint', () => {
+  it('OK deixa seguir; INTERVIR traz a mensagem', () => {
+    expect(parseCheckpoint('OK')).toBeNull();
+    expect(parseCheckpoint('  ok, pode seguir')).toBeNull();
+    expect(parseCheckpoint('INTERVIR: Qual a dose do AAS?')).toBe('Qual a dose do AAS?');
+    expect(parseCheckpoint('**INTERVIR:** E a pressão?')).toBe('E a pressão?');
+    expect(parseCheckpoint('INTERVIR:   ')).toBeNull();
   });
 });

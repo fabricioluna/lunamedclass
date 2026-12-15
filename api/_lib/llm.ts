@@ -19,16 +19,19 @@ export interface LlmResult {
 
 export class LlmConfigError extends Error {}
 
+// checkpoint = preceptor acompanhando em tempo real: mesmo modelo do preceptor, resposta curta.
+export type LlmRole = AiRole | 'checkpoint';
+
 interface Options {
   modelId: string;
-  role: AiRole;
+  role: LlmRole;
   system: string;
   messages: LlmMessage[];
 }
 
 // Falas: respostas curtas e rápidas. Preceptor: espaço para raciocinar e escrever o feedback.
-const MAX_TOKENS: Record<AiRole, number> = { patient: 2000, preceptor: 8000 };
-const EFFORT: Record<AiRole, 'low' | 'medium'> = { patient: 'low', preceptor: 'medium' };
+const MAX_TOKENS: Record<LlmRole, number> = { patient: 2000, checkpoint: 4000, preceptor: 8000 };
+const EFFORT: Record<LlmRole, 'low' | 'medium'> = { patient: 'low', checkpoint: 'low', preceptor: 'medium' };
 
 let anthropicClient: Anthropic | null = null;
 
