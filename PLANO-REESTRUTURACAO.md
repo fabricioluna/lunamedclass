@@ -2696,6 +2696,28 @@ Simulado Estático e RPG Guiado.**
 
 ---
 
+## 🏥 Simulados com pacientes virtuais (VIP) — planejamento e modelos de IA (2026-12-15)
+
+Plano completo (Claude Doc): https://claude.ai/artifact/N7tq7adfad3EHyAcUr9DoU — UBS, Emergência e
+Consultório (+ Cirurgia depois), roteiro por caso, preceptor virtual, feedback sem nota, piloto de 9
+casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver no ar.
+
+**Primeira entrega (este PR): troca de modelos no admin + comparação.**
+- `utils/aiModels.ts`: lista fechada de modelos (Claude Haiku/Sonnet/Opus 5.5, Gemini 3.5 Flash-Lite,
+  3.8 Flash), preços para estimativa, padrão **Haiku nas falas + Opus no preceptor** (decisão do
+  usuário) e as 3 combinações de comparação. `config/aiModels` (regra genérica de `config`: lê logado,
+  grava admin) guarda a escolha.
+- `api/simulado.ts` (ações `patient` e `feedback`), `api/_lib/llm.ts` (Anthropic + Gemini numa porta
+  só), `api/_lib/simCase.ts` (ficha do caso **só no servidor**; o paciente não recebe diagnóstico nem
+  roteiro). **Por ora só admin**; VIP entra junto com a tela do aluno e o limite mensal no servidor.
+- Admin → **Modelos de IA**: escolher os modelos e rodar o mesmo caso (UBS hipertensão sem adesão,
+  9 falas fixas do aluno, `utils/simComparison.ts`) nas 3 combinações, lado a lado, com tempo e custo.
+- Caso piloto 1 é **rascunho**: revisão do professor pendente.
+- **Pendente do usuário:** criar a chave da Anthropic e cadastrar `ANTHROPIC_API_KEY` na Vercel
+  (sem ela, as 2 combinações com Claude param com aviso; a do Gemini funciona).
+
+---
+
 ## 📋 Referência rápida
 
 **Achados da auditoria de 2026-08-04**
