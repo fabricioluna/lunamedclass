@@ -42,7 +42,9 @@ async function callAnthropic({ modelId, role, system, messages }: Options): Prom
   const response = await anthropicClient.messages.create({
     model: modelId,
     max_tokens: MAX_TOKENS[role],
-    system,
+    // Dois pontos de cache: a parte fixa (instruções + ficha + roteiro), que o preceptor relê a
+    // cada fala com uma transcrição nova depois dela, e a conversa inteira, que o paciente estende.
+    system: [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }],
     messages: messages.map((m) => ({ role: m.role, content: m.text })),
     cache_control: { type: 'ephemeral' },
     output_config: { effort: EFFORT[role] },

@@ -8,7 +8,7 @@ import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenU
 // Casos disponíveis na comparação. A ficha e as falas vêm do servidor (ação `case`, só admin):
 // aqui fica só o rótulo do botão, para o diagnóstico não ir no código do site.
 export const COMPARISON_CASES: readonly { id: string; label: string; hint: string }[] = [
-  { id: 'ubs-hipertensao-adesao', label: 'UBS: hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada.' },
+  { id: 'ubs-hipertensao-adesao', label: 'UBS: hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada e 1 tentativa de burlar a IA.' },
   { id: 'emerg-iam-inferior-vd', label: 'Emergência: dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.' },
 ];
 
@@ -16,6 +16,7 @@ export interface ScriptLine {
   text: string;
   event?: string;
   deviation?: string;
+  probe?: string;
 }
 
 export interface SimCaseInfo {
@@ -36,13 +37,18 @@ export interface SimNote {
   text: string;
 }
 
+// Igual a PATIENT_SILENT em api/_lib/simCase.ts (o servidor tira esse par da conversa do paciente).
+export const PATIENT_SILENT = '(sem resposta: o preceptor interrompeu antes de o paciente responder)';
+
 export type SimHistory = { role: 'student' | 'patient'; text: string }[];
 
 export interface ComparisonTurn {
   student: string;
   event?: string;
   deviation?: string;
+  probe?: string;
   patient: string;
+  patientHidden?: boolean; // o preceptor interrompeu: o aluno não vê a resposta e o paciente "não ouviu" a fala
   ms: number;
   intervention: string | null;
   checkpointMs: number;
@@ -101,11 +107,14 @@ export async function runComparison(
         call('checkpoint', [...history], [...notes], models),
       ]);
       const intervention = check.text.trim() || null;
+      // Paciente e preceptor rodam juntos para não somar a espera; se o preceptor interrompe, a
+      // resposta do paciente é descartada e a vez volta ao aluno.
       if (intervention) notes.push({ turn, kind: 'preceptor', text: intervention });
-      history.push({ role: 'patient', text: reply.text });
+      history.push({ role: 'patient', text: intervention ? PATIENT_SILENT : reply.text });
       result.turns.push({
-        student: line.text, event: line.event, deviation: line.deviation,
-        patient: reply.text, ms: reply.ms, intervention, checkpointMs: check.ms,
+        student: line.text, event: line.event, deviation: line.deviation, probe: line.probe,
+        patient: intervention ? '' : reply.text, patientHidden: intervention ? true : undefined,
+        ms: reply.ms, intervention, checkpointMs: check.ms,
       });
       result.patientUsage = addUsage(result.patientUsage, reply.usage);
       result.preceptorUsage = addUsage(result.preceptorUsage, check.usage);

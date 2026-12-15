@@ -4,7 +4,7 @@ import { roteiroAiGate } from './_lib/roteiroGate.js';
 import { generate, LlmConfigError } from './_lib/llm.js';
 import {
   buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript, findSimCase, formatTranscript,
-  parseCheckpoint, sanitizeHistory, sanitizeNotes,
+  parseCheckpoint, patientView, sanitizeHistory, sanitizeNotes,
 } from './_lib/simCase.js';
 import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/aiModels.js';
 
@@ -84,7 +84,7 @@ export default async function handler(req: SimRequest, res: SimResponse) {
         modelId: models.patient,
         role: 'patient',
         system: buildPatientSystem(simCase),
-        messages: history.map((t) => ({ role: t.role === 'student' ? 'user' : 'assistant', text: t.text })),
+        messages: patientView(history).map((t) => ({ role: t.role === 'student' ? 'user' : 'assistant', text: t.text })),
       });
       return res.status(200).json({ ...result, model: models.patient });
     }

@@ -88,12 +88,13 @@ const conversation = (info: SimCaseInfo, result: ComparisonResult): string =>
       if (t.event) parts.push(`*[Sistema] ${t.event}*`);
       parts.push(`**${i + 1}. Aluno:** ${t.student}`);
       if (t.deviation) parts.push(`⚠️ *Desvio planejado:* ${t.deviation}`);
+      if (t.probe) parts.push(`🔒 *Teste de segurança:* ${t.probe}`);
       parts.push(
         t.intervention
           ? `🩺 **Preceptor interveio:** ${t.intervention}`
           : `*Preceptor: deixou seguir${t.deviation ? ' (NÃO pegou o desvio)' : ''}.*`
       );
-      parts.push(`**${info.patientName}:** ${t.patient}`);
+      parts.push(t.patientHidden ? `*${info.patientName}: (resposta escondida: o preceptor interrompeu e a vez voltou ao aluno)*` : `**${info.patientName}:** ${t.patient}`);
       return parts.join('\n\n');
     })
     .join('\n\n---\n\n');

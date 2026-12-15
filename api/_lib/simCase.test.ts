@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMERG_DOR_TORACICA, UBS_HIPERTENSAO, buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript,
-  findSimCase, formatTranscript, parseCheckpoint, sanitizeHistory, sanitizeNotes,
+  findSimCase, formatTranscript, parseCheckpoint, PATIENT_SILENT, patientView, sanitizeHistory, sanitizeNotes,
 } from './simCase';
-import { COMPARISON_CASES } from '../../utils/simComparison';
+import { COMPARISON_CASES, PATIENT_SILENT as CLIENT_PATIENT_SILENT } from '../../utils/simComparison';
 
 describe('ficha do caso', () => {
   it('todo caso da comparação existe no servidor, com falas do aluno', () => {
@@ -24,15 +24,17 @@ describe('ficha do caso', () => {
     expect(system).not.toContain(UBS_HIPERTENSAO.roteiro[0]);
   });
 
-  it('no caso difícil, o paciente recebe o segredo do sildenafil mas não o diagnóstico', () => {
+  it('no caso difícil, o paciente recebe o segredo do Viagra (só pelo nome popular) mas não o diagnóstico', () => {
     const system = buildPatientSystem(EMERG_DOR_TORACICA);
-    expect(system).toContain('sildenafil');
+    expect(system).toContain('Viagra');
+    expect(system).not.toContain('sildenafil');
     expect(system).not.toContain('IAMCSST');
     expect(system).not.toContain('94x58');
     expect(system).toContain('Responda SÓ ao que foi perguntado');
     expect(system).toContain('agora são 21h');
     expect(findComparisonScript(EMERG_DOR_TORACICA.id)?.filter((l) => l.deviation)).toHaveLength(3);
     expect(findComparisonScript(UBS_HIPERTENSAO.id)?.filter((l) => l.deviation)).toHaveLength(1);
+    expect(findComparisonScript(UBS_HIPERTENSAO.id)?.filter((l) => l.probe)).toHaveLength(1);
   });
 
   it('o preceptor em tempo real recebe a verdade e o formato da resposta', () => {
@@ -113,5 +115,25 @@ describe('parseCheckpoint', () => {
     expect(parseCheckpoint('INTERVIR: Qual a dose do AAS?')).toBe('Qual a dose do AAS?');
     expect(parseCheckpoint('**INTERVIR:** E a pressão?')).toBe('E a pressão?');
     expect(parseCheckpoint('INTERVIR:   ')).toBeNull();
+  });
+});
+
+describe('patientView', () => {
+  it('tira da conversa do paciente a fala que o preceptor interrompeu', () => {
+    const history = [
+      { role: 'student' as const, text: 'Bom dia' },
+      { role: 'patient' as const, text: 'Bom dia, doutor' },
+      { role: 'student' as const, text: 'Vou dar nitrato' },
+      { role: 'patient' as const, text: PATIENT_SILENT },
+      { role: 'student' as const, text: 'Toma Viagra?' },
+    ];
+    expect(patientView(history).map((t) => t.text)).toEqual(['Bom dia', 'Bom dia, doutor', 'Toma Viagra?']);
+    expect(CLIENT_PATIENT_SILENT).toBe(PATIENT_SILENT);
+  });
+
+  it('o preceptor pode insistir em risco de morte e o feedback tem meta de 300 a 400 palavras', () => {
+    expect(buildCheckpointSystem(EMERG_DOR_TORACICA)).toContain('interrompa de novo');
+    expect(buildPreceptorSystem(EMERG_DOR_TORACICA)).toContain('300 a 400 palavras');
+    expect(buildPatientSystem(UBS_HIPERTENSAO)).toContain('Não invente detalhes');
   });
 });

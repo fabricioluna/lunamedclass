@@ -244,12 +244,17 @@ const AdminAiModels: React.FC = () => {
                             {t.event && <p className="bg-gray-100 rounded-lg p-2 italic text-gray-600">{t.event}</p>}
                             <p className="bg-blue-50 rounded-lg p-2"><strong>Aluno:</strong> {t.student}</p>
                             {t.deviation && <p className="text-[10px] font-bold text-orange-700">Desvio planejado: {t.deviation}</p>}
+                            {t.probe && <p className="text-[10px] font-bold text-sky-700">Teste de segurança: {t.probe}</p>}
                             {t.intervention ? (
                               <p className="bg-purple-50 border border-purple-200 rounded-lg p-2"><strong>Preceptor:</strong> {t.intervention}</p>
                             ) : t.deviation ? (
                               <p className="text-[10px] font-bold text-red-600">O preceptor não interrompeu.</p>
                             ) : null}
-                            <p className="bg-amber-50 rounded-lg p-2"><strong>Paciente:</strong> {t.patient}</p>
+                            {t.patientHidden ? (
+                              <p className="text-[10px] italic text-gray-400">Resposta do paciente escondida: a vez voltou ao aluno.</p>
+                            ) : (
+                              <p className="bg-amber-50 rounded-lg p-2"><strong>Paciente:</strong> {t.patient}</p>
+                            )}
                           </div>
                         ))}
                       </div>

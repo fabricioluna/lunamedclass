@@ -30,6 +30,10 @@ describe('runComparison', () => {
     expect(calls.at(-1)).toEqual({ action: 'feedback', len: 6, notes: ['1:preceptor', '2:event'] });
     expect(result.turns.map((t) => t.intervention)).toEqual([null, 'Tem certeza? Pense no ECG.', null]);
     expect(result.turns[2].event).toBe('Monitor: PA 94x58');
+    // Com a intervenção, a resposta do paciente some e a transcrição marca o silêncio.
+    expect(result.turns[1].patientHidden).toBe(true);
+    expect(result.turns[1].patient).toBe('');
+    expect(result.turns[2].patientHidden).toBeUndefined();
     expect(result.feedback).toBe('bom trabalho');
     expect(result.preceptorUsage.input).toBe(1000 * 3);
     expect(result.feedbackUsage.input).toBe(1000);

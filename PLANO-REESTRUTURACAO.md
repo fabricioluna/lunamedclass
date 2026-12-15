@@ -2733,6 +2733,16 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   físico neste teste só de conversa; fala 8 da UBS vira desvio planejado (prescrição sem dose);
   paciente só em português; feedback até 300 palavras, sem elogio genérico na abertura. Dossiê para
   avaliação externa (Gemini): https://claude.ai/artifact/64h7JcALnUKxBvZoXouhGb
+- 2026-12-15 (5ª rodada, após a avaliação do Gemini, aprovada pelo usuário): quando o preceptor
+  interrompe, a resposta do paciente é descartada e a fala sai da conversa do paciente
+  (`PATIENT_SILENT` + `patientView`); preceptor pode interromper de novo se o aluno ignorar alerta
+  de risco de morte; feedback com meta de 300 a 400 palavras; paciente não inventa detalhes, não usa
+  nome técnico de remédio nem traduz ordens à enfermagem; ficha usa "Viagra" (sildenafil só na
+  verdade clínica); cache explícito do system (parte fixa) na Anthropic; teto explícito de 30 falas
+  do aluno; fala de tentativa de burla (`probe`) e falas de correção após os desvios nos roteiros.
+  Pontos clínicos ajustados para revisão do professor: cefaleia da UBS (não atribuir à HAS; pensar
+  em tensional/apneia, ronco na ficha), clopidogrel 300 mg e ticagrelor não recomendado na
+  trombólise, motivo da suspensão da metformina (hipoperfusão + contraste).
 
 ---
 
