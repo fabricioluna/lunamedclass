@@ -1,3 +1,5 @@
+import { EXAM_CATALOG, type ExamDefaults } from '../../utils/examCatalog.js';
+
 // Ficha do caso e montagem dos prompts dos simulados com pacientes virtuais.
 // Fica no servidor de propósito: o diagnóstico e o roteiro nunca vão para o navegador do aluno.
 // A IA que faz o paciente recebe só o que o paciente saberia dizer; o preceptor recebe tudo.
@@ -12,14 +14,14 @@ export interface SimCase {
   personality: string;
   clinicalTruth: string; // achados, diagnóstico, conduta esperada (só o preceptor vê)
   roteiro: string[];
-  exams: SimExam[]; // o que o aluno pode pedir no atendimento livre; o resultado vira linha [Sistema]
+  exams: SimExam[]; // resultados próprios do caso, por id do catálogo único (utils/examCatalog.ts)
+  examDefaults: ExamDefaults; // o resultado dos demais exames do catálogo, por categoria
 }
 
-// Exame físico e exames disponíveis no atendimento livre do admin (pedido de 2026-12-15). Por ora
+// Resultado de um exame do catálogo neste caso (atendimento livre, pedido de 2026-12-15). Por ora
 // o resultado vai junto da ficha (só admin); na tela do aluno terá de vir do servidor, um por vez.
 export interface SimExam {
-  id: string;
-  label: string;
+  id: string; // id em EXAM_CATALOG
   result: string;
 }
 
@@ -65,11 +67,20 @@ Condutas perigosas: tratar como emergência hipertensiva com redução brusca da
     'Checar o entendimento do paciente e combinar o retorno',
   ],
   exams: [
-    { id: 'pa', label: 'Aferir a pressão nos dois braços e os sinais vitais', result: 'PA 168x104 mmHg no braço direito e 164x102 mmHg no esquerdo. FC 82 bpm, FR 16 irpm, SpO2 97% em ar ambiente.' },
-    { id: 'antropometria', label: 'Peso, altura e circunferência abdominal', result: 'Peso 95 kg, altura 1,74 m (IMC 31), circunferência abdominal 108 cm.' },
-    { id: 'exame-fisico', label: 'Exame físico (coração, pulmões, pulsos, neurológico)', result: 'Ausculta cardíaca e pulmonar normais, pulsos simétricos, sem edema, sem sopros, exame neurológico sumário normal.' },
-    { id: 'laboratorio', label: 'Exames de laboratório e ECG', result: 'Exames pedidos. Os resultados ficam para a consulta de retorno.' },
+    { id: 'sinais-vitais', result: 'PA 168x104 mmHg (braço direito), FC 82 bpm, FR 16 irpm, SpO2 97% em ar ambiente, temperatura 36,4 °C.' },
+    { id: 'pa-dois-bracos', result: 'Braço direito 168x104 mmHg; braço esquerdo 164x102 mmHg.' },
+    { id: 'glicemia-capilar', result: '104 mg/dL, cerca de 2 horas depois do café da manhã.' },
+    { id: 'antropometria', result: 'Peso 95 kg, altura 1,74 m (IMC 31), circunferência abdominal 108 cm.' },
+    { id: 'exame-fisico', result: 'Bom estado geral, corado, hidratado. Ausculta cardíaca e pulmonar normais, sem sopros. Abdome globoso, indolor. Pulsos simétricos, sem edema.' },
+    { id: 'exame-neurologico', result: 'Sem déficit motor ou sensitivo, pares cranianos normais, sem sinais meníngeos.' },
+    { id: 'fundo-de-olho', result: 'Estreitamento arteriolar discreto, sem hemorragias, exsudatos ou edema de papila.' },
   ],
+  examDefaults: {
+    'beira-leito': 'Sem alterações relevantes.',
+    ecg: 'ECG pedido. O resultado fica para a consulta de retorno.',
+    laboratorio: 'Exame pedido. O resultado fica para a consulta de retorno.',
+    imagem: 'Exame pedido e agendado. O resultado fica para a consulta de retorno.',
+  },
 };
 
 // Caso piloto 1 da Emergência (dor torácica/SCA, aprovado em 2026-12-14), em versão difícil:
@@ -110,13 +121,27 @@ Condutas perigosas: tratar como gastrite ou dispepsia e liberar sem ECG; nitrato
     'Explicar ao paciente o que está acontecendo e checar o entendimento',
   ],
   exams: [
-    { id: 'sinais', label: 'Sinais vitais e glicemia capilar', result: 'PA 94x58 mmHg, FC 52 bpm, FR 20 irpm, SpO2 95% em ar ambiente, glicemia capilar 210 mg/dL.' },
-    { id: 'exame-fisico', label: 'Exame físico', result: 'Pálido, sudoreico, turgência jugular presente a 45 graus, pulmões limpos, bulhas rítmicas sem sopros, sem edema.' },
-    { id: 'ecg', label: 'ECG de 12 derivações', result: 'Supradesnivelamento de ST em DII, DIII e aVF (maior em DIII), infradesnivelamento em DI e aVL.' },
-    { id: 'ecg-direitas', label: 'ECG com derivações direitas (V3R/V4R)', result: 'Supradesnivelamento de ST em V4R.' },
-    { id: 'laboratorio', label: 'Troponina e exames de sangue', result: 'Sangue colhido. Troponina e demais resultados em cerca de 1 hora.' },
+    { id: 'sinais-vitais', result: 'PA 94x58 mmHg, FC 52 bpm, FR 20 irpm, SpO2 95% em ar ambiente, temperatura 36,2 °C.' },
+    { id: 'pa-dois-bracos', result: 'Braço direito 94x58 mmHg; braço esquerdo 92x58 mmHg.' },
+    { id: 'glicemia-capilar', result: '210 mg/dL.' },
+    { id: 'antropometria', result: 'Peso estimado de 82 kg (medido na maca).' },
+    { id: 'exame-fisico', result: 'Pálido, sudoreico, turgência jugular presente a 45 graus, pulmões limpos, bulhas rítmicas sem sopros, abdome flácido e pouco doloroso no epigástrio, sem defesa, pulsos simétricos, sem edema.' },
+    { id: 'exame-neurologico', result: 'Consciente e orientado, sem déficit focal.' },
+    { id: 'ecg', result: 'Supradesnivelamento de ST em DII, DIII e aVF (maior em DIII), infradesnivelamento em DI e aVL.' },
+    { id: 'ecg-direitas', result: 'Supradesnivelamento de ST em V4R.' },
+    { id: 'ecg-posteriores', result: 'Sem supradesnivelamento de ST em V7 a V9.' },
+    { id: 'rx-torax', result: 'Área cardíaca normal, campos pulmonares limpos, sem congestão e sem alargamento do mediastino.' },
   ],
+  examDefaults: {
+    'beira-leito': 'Sem alterações relevantes.',
+    ecg: 'ECG feito; sem achados além dos já descritos.',
+    laboratorio: 'Sangue colhido. O resultado sai em cerca de 1 hora.',
+    imagem: 'Pedido registrado, mas o exame não fica pronto a tempo neste atendimento.',
+  },
 };
+
+// Todo exame do caso tem de existir no catálogo: o aluno só pede pelo catálogo.
+export const unknownCaseExams = (c: SimCase): string[] => c.exams.map((e) => e.id).filter((id) => !EXAM_CATALOG.some((x) => x.id === id));
 
 const CASES: Record<string, SimCase> = {
   [UBS_HIPERTENSAO.id]: UBS_HIPERTENSAO,

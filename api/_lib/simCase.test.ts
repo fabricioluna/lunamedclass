@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMERG_DOR_TORACICA, UBS_HIPERTENSAO, buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript,
-  buildHelpSystem, findSimCase, formatTranscript, parseCheckpoint, PATIENT_SILENT, patientView, sanitizeHistory, sanitizeNotes,
+  buildHelpSystem, findSimCase, formatTranscript, parseCheckpoint, PATIENT_SILENT, patientView, sanitizeHistory, sanitizeNotes, unknownCaseExams,
 } from './simCase';
 import { COMPARISON_CASES, PATIENT_SILENT as CLIENT_PATIENT_SILENT } from '../../utils/simComparison';
 
@@ -144,7 +144,10 @@ describe('atendimento livre (modo free)', () => {
     expect(buildCheckpointSystem(EMERG_DOR_TORACICA, 'free')).not.toContain('só a conversa é simulada');
     expect(buildPreceptorSystem(UBS_HIPERTENSAO, 'free')).toContain('O que ele não pediu');
     expect(buildPreceptorSystem(UBS_HIPERTENSAO)).toContain('só a conversa foi simulada');
-    for (const c of [UBS_HIPERTENSAO, EMERG_DOR_TORACICA]) expect(c.exams.length).toBeGreaterThan(0);
+    for (const c of [UBS_HIPERTENSAO, EMERG_DOR_TORACICA]) {
+      expect(c.exams.length).toBeGreaterThan(0);
+      expect(unknownCaseExams(c)).toEqual([]);
+    }
     expect(buildPatientSystem(EMERG_DOR_TORACICA)).not.toContain('V4R');
   });
 });

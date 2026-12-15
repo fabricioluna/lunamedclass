@@ -1,3 +1,4 @@
+import type { ExamDefaults } from './examCatalog';
 import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenUsage } from './aiModels';
 
 // Teste de comparação de modelos (pedidos do usuário em 2026-12-15): o MESMO atendimento, com as
@@ -29,7 +30,8 @@ export interface SimCaseInfo {
   personality: string;
   clinicalTruth: string;
   roteiro: string[];
-  exams?: { id: string; label: string; result: string }[];
+  exams?: { id: string; result: string }[];
+  examDefaults?: ExamDefaults;
 }
 
 export interface SimNote {

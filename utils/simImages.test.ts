@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPARISON_CASES } from './simComparison';
+import { EXAM_CATALOG } from './examCatalog';
 import { examImageForEvent, interpretationEvent, interpretationKey, isInterpretationEvent, SIM_CASE_IMAGES, simMood } from './simImages';
 
 describe('SIM_CASE_IMAGES', () => {
@@ -29,21 +30,20 @@ describe('simMood', () => {
 });
 
 describe('examImageForEvent', () => {
-  const exams = [
-    { id: 'ecg', label: 'ECG de 12 derivações' },
-    { id: 'ecg-direitas', label: 'ECG com derivações direitas (V3R/V4R)' },
-    { id: 'sinais', label: 'Sinais vitais e glicemia capilar' },
-  ];
   const images = SIM_CASE_IMAGES['emerg-iam-inferior-vd'];
 
-  it('acha a imagem do ECG pelo rótulo do resultado', () => {
-    expect(examImageForEvent('ECG de 12 derivações: Supra...', exams, images)).toBe('/plantao/emerg-dor-ecg-12.webp');
-    expect(examImageForEvent('ECG com derivações direitas (V3R/V4R): Supra em V4R.', exams, images)).toBe('/plantao/emerg-dor-ecg-direitas.webp');
+  it('acha a imagem do ECG pelo rótulo do catálogo', () => {
+    expect(examImageForEvent('ECG de 12 derivações: Supra...', images)).toBe('/plantao/emerg-dor-ecg-12.webp');
+    expect(examImageForEvent('ECG com derivações direitas (V3R/V4R): Supra em V4R.', images)).toBe('/plantao/emerg-dor-ecg-direitas.webp');
   });
 
   it('não devolve imagem para exame sem imagem ou caso sem ficha', () => {
-    expect(examImageForEvent('Sinais vitais e glicemia capilar: PA 94x58', exams, images)).toBeUndefined();
-    expect(examImageForEvent('ECG de 12 derivações: x', exams, undefined)).toBeUndefined();
+    expect(examImageForEvent('Sinais vitais: PA 94x58', images)).toBeUndefined();
+    expect(examImageForEvent('ECG de 12 derivações: x', undefined)).toBeUndefined();
+  });
+
+  it('todo exame com imagem existe no catálogo', () => {
+    for (const img of Object.values(SIM_CASE_IMAGES)) for (const id of Object.keys(img.exams)) expect(EXAM_CATALOG.some((e) => e.id === id), id).toBe(true);
   });
 });
 

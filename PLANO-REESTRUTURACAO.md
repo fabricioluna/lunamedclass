@@ -2771,6 +2771,11 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   Ele chama a ação `help` de `/api/simulado`, que usa o modelo do preceptor e o prompt `buildHelpSystem`: dá uma
   dica do próximo passo em até 60 palavras, sem diagnóstico e sem revelar dados ainda não obtidos. O limite é de
   5 ajudas por atendimento (`MAX_FREE_HELPS`). A dica entra na conversa e o feedback menciona o pedido sem punir.
+- 2026-12-15 (decisão do usuário, cartão): o catálogo de exames é único e igual em todos os casos, para a lista
+  não virar dica. São 37 exames em 4 categorias, com busca, em `utils/examCatalog.ts`. Cada caso só traz os resultados
+  próprios (`SimExam`, por id do catálogo) e um resultado padrão por categoria (`examDefaults`), por exemplo
+  "resultado no retorno" na UBS e "não fica pronto a tempo" para imagem no PS. Um teste garante que todo exame de um
+  caso existe no catálogo. O paciente também não age mais como anfitrião ("pode sentar").
 
 ---
 

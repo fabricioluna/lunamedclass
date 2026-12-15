@@ -8,6 +8,9 @@ import {
   MAX_FREE_HELPS, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
+import {
+  EXAM_CATEGORY_LABELS, findCatalogExam, resolveExamResult, searchCatalog, type ExamCategory, type ExamDefaults,
+} from '../../../utils/examCatalog';
 import { examImageForEvent, interpretationEvent, interpretationKey, isInterpretationEvent, SIM_CASE_IMAGES, simMood } from '../../../utils/simImages';
 
 // Atendimento livre (pedido do usuário em 2026-12-15, só admin por enquanto): o admin digita como
@@ -18,6 +21,11 @@ interface Props {
   models: AiModelsConfig;
 }
 
+// Ficha antiga sem padrão (não deve acontecer): melhor um aviso neutro do que nenhum resultado.
+const FALLBACK_EXAM_DEFAULTS: ExamDefaults = {
+  'beira-leito': 'Sem alterações relevantes.', ecg: 'Sem resultado disponível.', laboratorio: 'Sem resultado disponível.', imagem: 'Sem resultado disponível.',
+};
+
 const modelLabel = (id: string) => findAiModel(id)?.label ?? id;
 
 const AdminFreeSim: React.FC<Props> = ({ models }) => {
@@ -27,6 +35,8 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const [runModels, setRunModels] = useState<AiModelsConfig>(models);
   const [startedAt, setStartedAt] = useState('');
   const [text, setText] = useState('');
+  const [showExams, setShowExams] = useState(false);
+  const [examQuery, setExamQuery] = useState('');
   const [busy, setBusy] = useState<'' | 'start' | 'turn' | 'feedback' | 'help'>('');
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
@@ -107,6 +117,12 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     setSession((prev) => ({ ...prev, pendingEvents: [...prev.pendingEvents, event] }));
   };
 
+  const requestCatalogExam = (examId: string) => {
+    const exam = findCatalogExam(examId);
+    const result = info && resolveExamResult(examId, info.exams ?? [], info.examDefaults ?? FALLBACK_EXAM_DEFAULTS);
+    if (exam && result) addEvent(`${exam.label}: ${result}`);
+  };
+
   const download = () => {
     if (!info) return;
     const report = buildSimReport([
@@ -135,7 +151,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
         </p>
       );
     }
-    const img = examImageForEvent(e, info?.exams, images);
+    const img = examImageForEvent(e, images);
     const label = e.split(':')[0];
     const canAsk = img && !finished && !requested.has(interpretationKey(label));
     return (
@@ -244,21 +260,45 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
 
           {!finished && (
             <>
-              {info.exams && info.exams.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-gray-400"><FlaskConical size={12} /> Pedir</span>
-                  {info.exams.map((exam) => (
-                    <button
-                      key={exam.id}
-                      onClick={() => addEvent(`${exam.label}: ${exam.result}`)}
-                      disabled={busy !== '' || requested.has(exam.label)}
-                      className="px-3 py-1.5 rounded-lg border border-gray-200 text-[11px] text-[#003366] hover:border-[#003366] disabled:opacity-40"
-                    >
-                      {exam.label}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <div className="border rounded-xl">
+                <button
+                  onClick={() => setShowExams((v) => !v)}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-[10px] font-black uppercase tracking-widest text-[#003366]"
+                >
+                  <FlaskConical size={12} /> {showExams ? 'Fechar lista de exames' : 'Pedir exame físico ou exames'}
+                </button>
+                {showExams && (
+                  <div className="px-3 pb-3 space-y-3">
+                    <input
+                      value={examQuery}
+                      onChange={(e) => setExamQuery(e.target.value)}
+                      placeholder="Buscar exame (ex.: ECG, hemograma, raio-X)"
+                      className="w-full p-2 bg-gray-50 rounded-lg border border-gray-200 text-xs outline-none focus:border-[#D4A017]"
+                    />
+                    {(Object.keys(EXAM_CATEGORY_LABELS) as ExamCategory[]).map((cat) => {
+                      const list = searchCatalog(examQuery).filter((e) => e.category === cat);
+                      if (list.length === 0) return null;
+                      return (
+                        <div key={cat}>
+                          <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1">{EXAM_CATEGORY_LABELS[cat]}</p>
+                          <div className="flex flex-wrap gap-2">
+                            {list.map((exam) => (
+                              <button
+                                key={exam.id}
+                                onClick={() => requestCatalogExam(exam.id)}
+                                disabled={busy !== '' || requested.has(exam.label)}
+                                className="px-3 py-1.5 rounded-lg border border-gray-200 text-[11px] text-[#003366] hover:border-[#003366] disabled:opacity-40"
+                              >
+                                {exam.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
               <div className="flex gap-2">
                 <textarea
                   value={text}

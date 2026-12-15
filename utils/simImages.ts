@@ -1,3 +1,5 @@
+import { EXAM_CATALOG } from './examCatalog';
+
 // Ilustrações do Plantão Virtual: geradas no Gemini pelo usuário, revisadas e aprovadas por ele em
 // 2026-12-15 (o ECG passou por revisão derivação por derivação antes). Ficam em public/plantao/.
 // Não há imagem de terceiros aqui, e isso é regra do projeto.
@@ -46,14 +48,10 @@ export const simMood = (lastTurnIntervened: boolean, finished: boolean): SimMood
   return 'neutro';
 };
 
-// O resultado de exame entra na conversa como "Rótulo: resultado"; aqui achamos a imagem pelo rótulo.
-export const examImageForEvent = (
-  event: string,
-  exams: readonly { id: string; label: string }[] | undefined,
-  images: SimCaseImages | undefined,
-): string | undefined => {
-  if (!exams || !images) return undefined;
-  const exam = exams.find((e) => event.startsWith(`${e.label}:`));
+// O resultado de exame entra na conversa como "Rótulo: resultado"; aqui achamos a imagem pelo rótulo do catálogo.
+export const examImageForEvent = (event: string, images: SimCaseImages | undefined): string | undefined => {
+  if (!images) return undefined;
+  const exam = EXAM_CATALOG.find((e) => event.startsWith(`${e.label}:`));
   return exam ? images.exams[exam.id] : undefined;
 };
 
