@@ -2776,6 +2776,10 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   próprios (`SimExam`, por id do catálogo) e um resultado padrão por categoria (`examDefaults`), por exemplo
   "resultado no retorno" na UBS e "não fica pronto a tempo" para imagem no PS. Um teste garante que todo exame de um
   caso existe no catálogo. O paciente também não age mais como anfitrião ("pode sentar").
+- 2026-12-15 (pedido do usuário): o atendimento livre ganhou o botão "Baixar PDF". O PDF tem a logo, um cartão do caso
+  com a foto do paciente, a conversa em faixas coloridas, os ECGs como imagem e o feedback. O conteúdo é montado em
+  `utils/simAttendanceReport.ts` (com teste) e desenhado em `utils/simPdf.ts`, que usa o jsPDF já instalado e só é
+  carregado no clique. O `.md` continua disponível como "Relatório para avaliação".
 
 ---
 

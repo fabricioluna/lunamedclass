@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, FlaskConical, LifeBuoy, Loader2, MessageSquare, RotateCcw, Send, Square } from 'lucide-react';
+import { Download, FileText, FlaskConical, LifeBuoy, Loader2, MessageSquare, RotateCcw, Send, Square } from 'lucide-react';
 import { callSimulado, fetchComparisonCase } from '../../../services/aiModelsService';
 import { findAiModel, formatBrl, type AiModelsConfig } from '../../../utils/aiModels';
 import { COMPARISON_CASES, type SimCaseInfo } from '../../../utils/simComparison';
@@ -8,6 +8,7 @@ import {
   MAX_FREE_HELPS, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
+import { buildAttendanceReport } from '../../../utils/simAttendanceReport';
 import {
   EXAM_CATEGORY_LABELS, findCatalogExam, resolveExamResult, searchCatalog, type ExamCategory, type ExamDefaults,
 } from '../../../utils/examCatalog';
@@ -140,6 +141,17 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const images = info ? SIM_CASE_IMAGES[info.id] : undefined;
   const lastTurn = session.turns[session.turns.length - 1];
   const mood = simMood(Boolean(lastTurn?.intervention), finished);
+
+  const downloadPdf = async () => {
+    if (!info) return;
+    try {
+      const { downloadAttendancePdf } = await import('../../../utils/simPdf');
+      const report = buildAttendanceReport(info, session, runModels, freeCostUsd(session, runModels), SIM_CASE_IMAGES[info.id], startedAt);
+      await downloadAttendancePdf(report, `plantao-virtual-${info.id}-${new Date().toISOString().slice(0, 10)}.pdf`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    }
+  };
 
   const requested = new Set([...session.turns.flatMap((t) => (t.event ? t.event.split(' | ') : [])), ...session.pendingEvents].map((e) => e.split(':')[0]));
 
@@ -351,7 +363,14 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
               disabled={busy !== '' || session.turns.length === 0}
               className="flex items-center gap-2 border-2 border-[#003366] text-[#003366] px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
             >
-              <Download size={14} /> Baixar relatório
+              <Download size={14} /> Relatório para avaliação (.md)
+            </button>
+            <button
+              onClick={() => void downloadPdf()}
+              disabled={busy !== '' || session.turns.length === 0}
+              className="flex items-center gap-2 bg-[#003366] text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
+            >
+              <FileText size={14} /> Baixar PDF
             </button>
             <span className="text-[11px] text-gray-400">
               {session.turns.length} de {MAX_FREE_TURNS} falas · {helpCount(session)} de {MAX_FREE_HELPS} ajudas · custo até agora {formatBrl(freeCostUsd(session, runModels))}
