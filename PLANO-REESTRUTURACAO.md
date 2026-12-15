@@ -2767,6 +2767,10 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
 - 2026-12-15 (pedido do usuário): embaixo do ECG há o botão "Pedir ao preceptor para interpretar". Ele mostra o
   laudo como uma fala do preceptor e registra o pedido na conversa (`interpretationEvent` em `utils/simImages.ts`),
   para o feedback saber que o aluno pediu ajuda. Não chama a IA, então não tem custo.
+- 2026-12-15 (pedido do usuário): o botão "Pedir ajuda ao preceptor" fica disponível no atendimento inteiro.
+  Ele chama a ação `help` de `/api/simulado`, que usa o modelo do preceptor e o prompt `buildHelpSystem`: dá uma
+  dica do próximo passo em até 60 palavras, sem diagnóstico e sem revelar dados ainda não obtidos. O limite é de
+  5 ajudas por atendimento (`MAX_FREE_HELPS`). A dica entra na conversa e o feedback menciona o pedido sem punir.
 
 ---
 

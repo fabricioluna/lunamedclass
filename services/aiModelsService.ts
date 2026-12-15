@@ -48,7 +48,7 @@ const postSimulado = async (payload: Record<string, unknown>): Promise<Response>
 };
 
 export const callSimulado = async (
-  action: 'patient' | 'checkpoint' | 'feedback',
+  action: 'patient' | 'checkpoint' | 'feedback' | 'help',
   caseId: string,
   history: SimHistory,
   notes: SimNote[],

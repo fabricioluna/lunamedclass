@@ -3,7 +3,7 @@ import { firestoreRestGetter } from './_lib/aiAccess.js';
 import { roteiroAiGate } from './_lib/roteiroGate.js';
 import { generate, LlmConfigError } from './_lib/llm.js';
 import {
-  buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript, findSimCase, formatTranscript,
+  buildCheckpointSystem, buildHelpSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript, findSimCase, formatTranscript,
   parseCheckpoint, patientView, sanitizeHistory, sanitizeNotes, type SimMode,
 } from './_lib/simCase.js';
 import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/aiModels.js';
@@ -14,7 +14,8 @@ import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/
 //                entrega o diagnóstico);
 //   patient    → a fala do paciente para a última mensagem do aluno;
 //   checkpoint → o preceptor decide se interrompe por causa da última fala do aluno;
-//   feedback   → o feedback do preceptor sobre o atendimento inteiro.
+//   feedback   → o feedback do preceptor sobre o atendimento inteiro;
+//   help       → dica do preceptor quando o aluno pede ajuda (vale em qualquer momento, até antes da 1ª fala).
 // Por enquanto só o ADMIN usa (comparação de modelos na área do administrador); a tela do aluno
 // ainda não existe. Quando existir, VIP entra aqui com o limite mensal no servidor.
 // O admin pode forçar os modelos da chamada (para comparar combinações); sem isso vale
@@ -62,12 +63,15 @@ export default async function handler(req: SimRequest, res: SimResponse) {
     return res.status(200).json({ case: simCase, script });
   }
 
-  const history = sanitizeHistory(req.body?.history);
-  const notes = history && sanitizeNotes(req.body?.notes, Math.ceil(history.length / 2));
-  if ((action !== 'patient' && action !== 'checkpoint' && action !== 'feedback') || !simCase || !history || !notes) {
+  const isHelp = action === 'help';
+  const rawHistory = req.body?.history;
+  const history = isHelp && Array.isArray(rawHistory) && rawHistory.length === 0 ? [] : sanitizeHistory(rawHistory);
+  // A ajuda pode vir depois de exames pedidos e ainda sem fala nova: aceita anotações do turno seguinte.
+  const notes = history && sanitizeNotes(req.body?.notes, Math.ceil(history.length / 2) + (isHelp ? 1 : 0));
+  if ((action !== 'patient' && action !== 'checkpoint' && action !== 'feedback' && !isHelp) || !simCase || !history || !notes) {
     return res.status(400).json({ error: 'Pedido inválido.' });
   }
-  if (action !== 'feedback' && history[history.length - 1].role !== 'student') {
+  if ((action === 'patient' || action === 'checkpoint') && history[history.length - 1].role !== 'student') {
     return res.status(400).json({ error: 'A última mensagem precisa ser do aluno.' });
   }
 
@@ -98,6 +102,15 @@ export default async function handler(req: SimRequest, res: SimResponse) {
       });
       const intervention = parseCheckpoint(result.text);
       return res.status(200).json({ ...result, text: intervention ?? '', raw: result.text, model: models.preceptor });
+    }
+    if (isHelp) {
+      const result = await generate({
+        modelId: models.preceptor,
+        role: 'checkpoint',
+        system: buildHelpSystem(simCase),
+        messages: [{ role: 'user', text: history.length || notes.length ? transcript : 'O atendimento ainda não começou.' }],
+      });
+      return res.status(200).json({ ...result, text: result.text.trim(), model: models.preceptor });
     }
     const result = await generate({
       modelId: models.feedback,

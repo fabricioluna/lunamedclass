@@ -1,10 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Download, FlaskConical, Loader2, MessageSquare, RotateCcw, Send, Square } from 'lucide-react';
+import { Download, FlaskConical, LifeBuoy, Loader2, MessageSquare, RotateCcw, Send, Square } from 'lucide-react';
 import { callSimulado, fetchComparisonCase } from '../../../services/aiModelsService';
 import { findAiModel, formatBrl, type AiModelsConfig } from '../../../utils/aiModels';
 import { COMPARISON_CASES, type SimCaseInfo } from '../../../utils/simComparison';
 import {
-  applyFreeFeedback, applyFreeTurn, freeCostUsd, freeSessionResult, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
+  applyFreeFeedback, applyFreeHelp, applyFreeTurn, freeCostUsd, freeSessionResult, helpCount, helpRequest, isHelpEvent,
+  MAX_FREE_HELPS, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
 import { examImageForEvent, interpretationEvent, interpretationKey, isInterpretationEvent, SIM_CASE_IMAGES, simMood } from '../../../utils/simImages';
@@ -26,7 +27,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const [runModels, setRunModels] = useState<AiModelsConfig>(models);
   const [startedAt, setStartedAt] = useState('');
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState<'' | 'start' | 'turn' | 'feedback'>('');
+  const [busy, setBusy] = useState<'' | 'start' | 'turn' | 'feedback' | 'help'>('');
   const [error, setError] = useState('');
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -87,6 +88,21 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     }
   };
 
+  const askHelp = async () => {
+    if (!info || busy || finished || helpCount(session) >= MAX_FREE_HELPS) return;
+    setBusy('help');
+    setError('');
+    try {
+      const { history, notes } = helpRequest(session);
+      const help = await callSimulado('help', info.id, history, notes, runModels, 'free');
+      setSession((prev) => applyFreeHelp(prev, help));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy('');
+    }
+  };
+
   const addEvent = (event: string) => {
     setSession((prev) => ({ ...prev, pendingEvents: [...prev.pendingEvents, event] }));
   };
@@ -112,10 +128,10 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const requested = new Set([...session.turns.flatMap((t) => (t.event ? t.event.split(' | ') : [])), ...session.pendingEvents].map((e) => e.split(':')[0]));
 
   const resultLine = (e: string) => {
-    if (isInterpretationEvent(e)) {
+    if (isInterpretationEvent(e) || isHelpEvent(e)) {
       return (
         <p key={e} className="bg-purple-50 border border-purple-200 rounded-lg p-2 text-xs">
-          <strong>Preceptor (interpretação que você pediu):</strong> {e.slice(e.indexOf(':') + 2)}
+          <strong>Preceptor ({isHelpEvent(e) ? 'ajuda que você pediu' : 'interpretação que você pediu'}):</strong> {e.slice(e.indexOf(':') + 2)}
         </p>
       );
     }
@@ -273,6 +289,16 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
           <div className="flex flex-wrap items-center gap-3">
             {!finished && (
               <button
+                onClick={() => void askHelp()}
+                disabled={busy !== '' || helpCount(session) >= MAX_FREE_HELPS}
+                title={`Até ${MAX_FREE_HELPS} pedidos de ajuda por atendimento`}
+                className="flex items-center gap-2 border-2 border-purple-700 text-purple-700 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
+              >
+                {busy === 'help' ? <Loader2 size={14} className="animate-spin" /> : <LifeBuoy size={14} />} Pedir ajuda ao preceptor
+              </button>
+            )}
+            {!finished && (
+              <button
                 onClick={() => void finish()}
                 disabled={busy !== '' || session.turns.length === 0}
                 className="flex items-center gap-2 border-2 border-emerald-700 text-emerald-700 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
@@ -288,7 +314,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
               <Download size={14} /> Baixar relatório
             </button>
             <span className="text-[11px] text-gray-400">
-              {session.turns.length} de {MAX_FREE_TURNS} falas · custo até agora {formatBrl(freeCostUsd(session, runModels))}
+              {session.turns.length} de {MAX_FREE_TURNS} falas · {helpCount(session)} de {MAX_FREE_HELPS} ajudas · custo até agora {formatBrl(freeCostUsd(session, runModels))}
             </span>
           </div>
         </div>

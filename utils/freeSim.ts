@@ -69,6 +69,28 @@ export const applyFreeTurn = (s: FreeSession, studentText: string, patient: Turn
   };
 };
 
+// "Pedir ajuda ao preceptor" (pedido do usuário em 2026-12-15): a dica vira um evento da conversa, para o
+// feedback saber que o aluno pediu ajuda. Teto por atendimento para segurar o custo.
+export const MAX_FREE_HELPS = 5;
+const HELP_PREFIX = 'Ajuda do preceptor (pedida pelo aluno)';
+
+export const isHelpEvent = (event: string): boolean => event.startsWith(HELP_PREFIX);
+
+export const helpCount = (s: FreeSession): number =>
+  [...s.turns.flatMap((t) => (t.event ? t.event.split(' | ') : [])), ...s.pendingEvents].filter(isHelpEvent).length;
+
+// Histórico e anotações para o pedido de ajuda: sem fala nova; exames e ajudas pendentes entram no turno seguinte.
+export const helpRequest = (s: FreeSession): { history: SimHistory; notes: SimNote[] } => ({
+  history: s.history,
+  notes: [...s.notes, ...s.pendingEvents.map((text) => ({ turn: s.turns.length, kind: 'event' as const, text }))],
+});
+
+export const applyFreeHelp = (s: FreeSession, help: TurnReply): FreeSession => ({
+  ...s,
+  pendingEvents: [...s.pendingEvents, `${HELP_PREFIX}: ${help.text.trim()}`],
+  preceptorUsage: addUsage(s.preceptorUsage, help.usage),
+});
+
 export const applyFreeFeedback = (s: FreeSession, feedback: TurnReply): FreeSession => ({
   ...s, feedback: feedback.text, feedbackMs: feedback.ms, feedbackUsage: addUsage(s.feedbackUsage, feedback.usage),
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyFreeFeedback, applyFreeTurn, freeSessionResult, newFreeSession, pendingRequest } from './freeSim';
+import { applyFreeFeedback, applyFreeHelp, applyFreeTurn, freeSessionResult, helpCount, helpRequest, isHelpEvent, newFreeSession, pendingRequest } from './freeSim';
 import { PATIENT_SILENT } from './simComparison';
 
 const models = { patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5' };
@@ -32,5 +32,22 @@ describe('atendimento livre', () => {
     expect(r.feedback).toBe('Bom trabalho');
     expect(r.costUsd).toBeGreaterThan(0);
     expect(r.turns).toHaveLength(1);
+  });
+});
+
+describe('pedir ajuda ao preceptor', () => {
+  const reply = { text: ' Pergunte sobre os remédios. ', usage: { input: 100, cacheRead: 0, output: 20 }, ms: 500 };
+
+  it('vira evento pendente, conta como ajuda e soma o custo no preceptor', () => {
+    const s = applyFreeHelp(newFreeSession(), reply);
+    expect(s.pendingEvents).toEqual(['Ajuda do preceptor (pedida pelo aluno): Pergunte sobre os remédios.']);
+    expect(isHelpEvent(s.pendingEvents[0])).toBe(true);
+    expect(helpCount(s)).toBe(1);
+    expect(s.preceptorUsage.output).toBe(20);
+  });
+
+  it('manda os eventos pendentes no turno seguinte, sem fala nova', () => {
+    const s = { ...newFreeSession(), pendingEvents: ['ECG: ok'] };
+    expect(helpRequest(s)).toEqual({ history: [], notes: [{ turn: 0, kind: 'event', text: 'ECG: ok' }] });
   });
 });

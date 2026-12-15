@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   EMERG_DOR_TORACICA, UBS_HIPERTENSAO, buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript,
-  findSimCase, formatTranscript, parseCheckpoint, PATIENT_SILENT, patientView, sanitizeHistory, sanitizeNotes,
+  buildHelpSystem, findSimCase, formatTranscript, parseCheckpoint, PATIENT_SILENT, patientView, sanitizeHistory, sanitizeNotes,
 } from './simCase';
 import { COMPARISON_CASES, PATIENT_SILENT as CLIENT_PATIENT_SILENT } from '../../utils/simComparison';
 
@@ -146,5 +146,20 @@ describe('atendimento livre (modo free)', () => {
     expect(buildPreceptorSystem(UBS_HIPERTENSAO)).toContain('só a conversa foi simulada');
     for (const c of [UBS_HIPERTENSAO, EMERG_DOR_TORACICA]) expect(c.exams.length).toBeGreaterThan(0);
     expect(buildPatientSystem(EMERG_DOR_TORACICA)).not.toContain('V4R');
+  });
+});
+
+describe('pedir ajuda ao preceptor', () => {
+  it('a dica não entrega o diagnóstico e só usa fatos já revelados', () => {
+    const sys = buildHelpSystem(UBS_HIPERTENSAO);
+    expect(sys).toContain('PRÓXIMO passo');
+    expect(sys).toContain('Nunca diga o diagnóstico final');
+    expect(sys).toContain('nunca revele sintomas');
+  });
+
+  it('a transcrição inclui exames e ajudas recebidos depois da última fala', () => {
+    const history = sanitizeHistory([{ role: 'student', text: 'Boa noite' }, { role: 'patient', text: 'Boa noite' }])!;
+    const text = formatTranscript(EMERG_DOR_TORACICA, history, [{ turn: 1, kind: 'event', text: 'ECG de 12 derivações: supra' }]);
+    expect(text.endsWith('[Sistema] ECG de 12 derivações: supra')).toBe(true);
   });
 });
