@@ -2,7 +2,7 @@ import React from 'react';
 import { Clock, FlaskConical } from 'lucide-react';
 import { VIRTUAL_PATIENT_SCENARIOS } from '../features/simulators/simulatorTypesConfig';
 
-// Página de Simuladores = hospital virtual com pacientes de IA (decisão do usuário em 2026-12-15):
+// Página do Plantão Virtual (nome escolhido pelo usuário em 2026-12-15), pacientes de IA:
 // só os cenários de VIRTUAL_PATIENT_SCENARIOS (UBS, Emergência, Consultório; Cirurgia depois).
 // Laboratórios e OSCE saíram desta página e seguem pelo caminho Período → Disciplina; as rotas
 // /simulators/:typeSlug continuam existindo para links antigos.
@@ -11,10 +11,10 @@ const SimulatorsView: React.FC = () => (
     <div className="max-w-7xl mx-auto">
       <div className="text-center mb-12">
         <h2 className="text-3xl font-black tracking-tight text-[#003366] sm:text-4xl uppercase">
-          Simuladores
+          Plantão Virtual
         </h2>
         <p className="mt-3 max-w-2xl mx-auto text-base text-gray-500 sm:mt-4">
-          Hospital virtual: atendimentos com pacientes virtuais e um preceptor acompanhando cada conduta. Exclusivo para assinantes VIP.
+          Atenda pacientes virtuais com um preceptor ao seu lado. Exclusivo para assinantes VIP.
         </p>
       </div>
 

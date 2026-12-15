@@ -2751,7 +2751,7 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   preceptor e paciente (resposta descartada visível só ali), encerra com feedback e baixa relatório.
   Prompts do preceptor/feedback têm modo `free` (cobra exame não pedido) e `script` (só conversa).
   Lógica em `utils/freeSim.ts`. Usuário quer um guia editável por caso (Claude Doc) para o professor.
-- 2026-12-15 (página /simulators, decisão do usuário): a página mostra só o hospital virtual (UBS,
+- 2026-12-15 (página /simulators, decisão do usuário; nome "Plantão Virtual" no menu e no título): só o hospital virtual (UBS,
   Emergência, Consultório "em teste", sem link até existir a tela do aluno; Cirurgia "em breve"),
   em `VIRTUAL_PATIENT_SCENARIOS`. Laboratórios e OSCE saíram da página e seguem pelo caminho da
   disciplina; `/simulators/:typeSlug` continua para links antigos. Os 4 "Em breve" antigos saíram.
