@@ -9,6 +9,7 @@ import {
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
 import { buildAttendanceReport } from '../../../utils/simAttendanceReport';
+import FeedbackView from '../../simulators/components/FeedbackView';
 import {
   EXAM_CATEGORY_LABELS, findCatalogExam, resolveExamResult, searchCatalog, type ExamCategory, type ExamDefaults,
 } from '../../../utils/examCatalog';
@@ -37,6 +38,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const [startedAt, setStartedAt] = useState('');
   const [text, setText] = useState('');
   const [showExams, setShowExams] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const [examQuery, setExamQuery] = useState('');
   const [busy, setBusy] = useState<'' | 'start' | 'turn' | 'feedback' | 'help'>('');
   const [error, setError] = useState('');
@@ -142,14 +144,19 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const lastTurn = session.turns[session.turns.length - 1];
   const mood = simMood(Boolean(lastTurn?.intervention), finished);
 
-  const downloadPdf = async () => {
-    if (!info) return;
+  const downloadPdf = async (kind: 'atendimento' | 'feedback') => {
+    if (!info || pdfBusy) return;
+    setPdfBusy(true);
     try {
-      const { downloadAttendancePdf } = await import('../../../utils/simPdf');
+      const { downloadAttendancePdf, downloadFeedbackPdf } = await import('../../../utils/simPdf');
       const report = buildAttendanceReport(info, session, runModels, freeCostUsd(session, runModels), SIM_CASE_IMAGES[info.id], startedAt);
-      await downloadAttendancePdf(report, `plantao-virtual-${info.id}-${new Date().toISOString().slice(0, 10)}.pdf`);
+      const date = new Date().toISOString().slice(0, 10);
+      if (kind === 'feedback') await downloadFeedbackPdf(report, `feedback-plantao-virtual-${info.id}-${date}.pdf`);
+      else await downloadAttendancePdf(report, `plantao-virtual-${info.id}-${date}.pdf`);
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setPdfBusy(false);
     }
   };
 
@@ -265,7 +272,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
             ))}
             {session.pendingEvents.map(resultLine)}
             {session.feedback && (
-              <div className="bg-emerald-50 rounded-xl p-3 text-xs leading-relaxed whitespace-pre-wrap"><strong className="block mb-1">Feedback do preceptor</strong>{session.feedback}</div>
+              <FeedbackView feedback={session.feedback} onDownloadPdf={() => void downloadPdf('feedback')} downloading={pdfBusy} />
             )}
             <div ref={endRef} />
           </div>
@@ -366,11 +373,11 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
               <Download size={14} /> Relatório para avaliação (.md)
             </button>
             <button
-              onClick={() => void downloadPdf()}
-              disabled={busy !== '' || session.turns.length === 0}
+              onClick={() => void downloadPdf('atendimento')}
+              disabled={busy !== '' || pdfBusy || session.turns.length === 0}
               className="flex items-center gap-2 bg-[#003366] text-white px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
             >
-              <FileText size={14} /> Baixar PDF
+              <FileText size={14} /> Atendimento completo em PDF
             </button>
             <span className="text-[11px] text-gray-400">
               {session.turns.length} de {MAX_FREE_TURNS} falas · {helpCount(session)} de {MAX_FREE_HELPS} ajudas · custo até agora {formatBrl(freeCostUsd(session, runModels))}

@@ -172,3 +172,10 @@ describe('paciente se porta como paciente', () => {
     expect(buildPatientSystem(UBS_HIPERTENSAO)).toContain('não aja como anfitrião');
   });
 });
+
+describe('formato do feedback', () => {
+  it('pede os quatro títulos fixos que a tela e o PDF organizam em seções', () => {
+    const sys = buildPreceptorSystem(UBS_HIPERTENSAO, 'free');
+    for (const t of ['## O que foi bem', '## O que faltou', '## Condutas perigosas ou incompletas', '## Para o próximo atendimento']) expect(sys).toContain(t);
+  });
+});

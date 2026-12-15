@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyFreeHelp, applyFreeTurn, newFreeSession } from './freeSim';
-import { buildAttendanceReport, feedbackBlocks, pdfSafeText } from './simAttendanceReport';
+import { buildAttendanceReport, pdfSafeText } from './simAttendanceReport';
 import { SIM_CASE_IMAGES } from './simImages';
 import type { SimCaseInfo } from './simComparison';
 
@@ -23,26 +23,15 @@ describe('buildAttendanceReport', () => {
     let s = { ...newFreeSession(), pendingEvents: ['ECG de 12 derivações: Supra em DII, DIII e aVF.'] };
     s = applyFreeTurn(s, 'Vou dar AAS', { text: 'Tá bom', usage, ms: 1 }, { text: 'Pense no nitrato.', usage, ms: 1 });
     s = applyFreeHelp(s, { text: 'Pergunte sobre remédios.', usage, ms: 1 });
-    s = { ...s, feedback: '**Bom** trabalho.' };
+    s = { ...s, feedback: '## O que foi bem\n- **Bom** trabalho → ok.' };
     const r = buildAttendanceReport(info, s, models, 0.1, SIM_CASE_IMAGES[info.id], '2026-12-15T21:00:00Z');
 
     expect(r.title).toBe('Emergência');
     expect(r.lines.map((l) => l.speaker)).toEqual(['resultado', 'aluno', 'preceptor', 'ajuda']);
     expect(r.lines[0]).toMatchObject({ text: 'ECG de 12 derivações: traçado abaixo.', image: '/plantao/emerg-dor-ecg-12.webp' });
     expect(r.lines.some((l) => l.text.includes('Tá bom'))).toBe(false);
-    expect(r.feedback).toBe('Bom trabalho.');
+    expect(r.feedbackSections).toEqual([{ kind: 'bem', title: 'O que foi bem', items: ['Bom trabalho -> ok.'] }]);
     expect(r.facts.find((f) => f.label === 'Ajudas')?.value).toBe('1');
     expect(r.portrait).toBe('/plantao/emerg-dor-neutro.webp');
-  });
-});
-
-describe('feedbackBlocks', () => {
-  it('marca títulos e separa parágrafos', () => {
-    expect(feedbackBlocks('## Pontos fortes\n- **AAS** certo\n\n**Para melhorar:**\nTexto')).toEqual([
-      { text: 'Pontos fortes', heading: true },
-      { text: '• AAS certo', heading: false },
-      { text: 'Para melhorar:', heading: true },
-      { text: 'Texto', heading: false },
-    ]);
   });
 });

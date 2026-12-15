@@ -2780,6 +2780,11 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   com a foto do paciente, a conversa em faixas coloridas, os ECGs como imagem e o feedback. O conteúdo é montado em
   `utils/simAttendanceReport.ts` (com teste) e desenhado em `utils/simPdf.ts`, que usa o jsPDF já instalado e só é
   carregado no clique. O `.md` continua disponível como "Relatório para avaliação".
+- 2026-12-15 (pedido do usuário): o feedback agora vem sempre em quatro seções fixas, pedidas no prompt: O que foi bem,
+  O que faltou, Condutas perigosas ou incompletas e Para o próximo atendimento. Na tela ele aparece em cartões
+  coloridos (`features/simulators/components/FeedbackView.tsx`, que já serve para a futura tela do aluno), e há o
+  botão "Feedback em PDF" (`downloadFeedbackPdf`). O parser em `utils/feedbackSections.ts` tolera títulos fora do
+  formato e junta o que não reconhece numa seção geral.
 
 ---
 

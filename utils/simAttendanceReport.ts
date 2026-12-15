@@ -3,6 +3,7 @@ import type { FreeSession } from './freeSim';
 import type { SimCaseInfo } from './simComparison';
 import { examImageForEvent, isInterpretationEvent, type SimCaseImages } from './simImages';
 import { isHelpEvent } from './freeSim';
+import { parseFeedback, type FeedbackSection } from './feedbackSections';
 
 // Relatório de UM atendimento do Plantão Virtual, para baixar em PDF com a logo (pedido do usuário em
 // 2026-12-15). Aqui fica só a montagem do conteúdo, que é testável; o desenho do PDF está em simPdf.ts.
@@ -25,7 +26,7 @@ export interface AttendanceReport {
   facts: { label: string; value: string }[];
   lines: ReportLine[];
   feedback: string;
-  feedbackBlocks: { text: string; heading: boolean }[];
+  feedbackSections: FeedbackSection[];
   adminNote: string;
 }
 
@@ -43,15 +44,6 @@ export const pdfSafeText = (text: string): string =>
     .replace(/[^\n -ÿ–—‘’“”•…]/g, '')
     .replace(/[ \t]+\n/g, '\n')
     .trim();
-
-// Títulos do feedback (linha com "#" ou toda em negrito) saem em negrito no PDF; o resto, em parágrafos.
-export const feedbackBlocks = (feedback: string): { text: string; heading: boolean }[] =>
-  feedback
-    .split('\n')
-    .map((line) => ({ raw: line.trim(), heading: /^#{1,6}\s/.test(line.trim()) || /^\*\*[^*]+\*\*:?$/.test(line.trim()) }))
-    .filter((b) => b.raw.length > 0)
-    .map((b) => ({ text: pdfSafeText(b.raw), heading: b.heading }))
-    .filter((b) => b.text.length > 0);
 
 const resultText = (event: string, image: string | undefined) =>
   image ? `${event.split(':')[0]}: traçado abaixo.` : event;
@@ -102,7 +94,7 @@ export const buildAttendanceReport = (
     ],
     lines,
     feedback: session.feedback ? pdfSafeText(session.feedback) : '',
-    feedbackBlocks: feedbackBlocks(session.feedback),
+    feedbackSections: parseFeedback(session.feedback).map((sec) => ({ ...sec, title: pdfSafeText(sec.title), items: sec.items.map(pdfSafeText) })),
     adminNote: pdfSafeText(
       `Teste do administrador. Modelos: paciente ${label(models.patient)}, preceptor ${label(models.preceptor)}, feedback ${label(models.feedback)}. Custo estimado ${formatBrl(costUsd)}.`
     ),

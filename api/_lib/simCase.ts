@@ -287,11 +287,17 @@ ${c.roteiro.map((step, i) => `${i + 1}. ${step}`).join('\n')}
 
 ${mode === 'free' ? FREE_FEEDBACK_NOTE : SCRIPT_FEEDBACK_NOTE}
 
-Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e direta, sem nota e sem abrir com elogios genéricos:
-1. O que foi bem (com exemplos do próprio atendimento).
-2. O que faltou, seguindo o roteiro, e por que importa.
-3. Condutas perigosas ou incompletas (dose, via, intervalo), se houver.
-4. Uma sugestão prática para o próximo atendimento.
+Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e direta, sem nota e sem abrir com elogios genéricos.
+Use EXATAMENTE estes quatro títulos, nesta ordem, cada um numa linha começando com "## ", e embaixo de cada um tópicos curtos começando com "- " (sem texto fora dos títulos, sem subtítulos e sem tabelas):
+## O que foi bem
+(com exemplos do próprio atendimento)
+## O que faltou
+(seguindo o roteiro, e por que importa)
+## Condutas perigosas ou incompletas
+(dose, via, intervalo; se não houver, escreva "- Nenhuma neste atendimento.")
+## Para o próximo atendimento
+(uma ou duas sugestões práticas)
+Destaque em **negrito** só o essencial de cada tópico (o remédio, a dose, o exame ou a pergunta-chave), no máximo um destaque por tópico.
 Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Seja direto e use tópicos curtos, com meta de 300 a 400 palavras e nunca mais de 400: se faltar espaço, priorize as condutas perigosas e o que mais muda o próximo atendimento.`;
 
 // Anotações que acompanham a conversa: o que o sistema mostrou antes de uma fala do aluno
