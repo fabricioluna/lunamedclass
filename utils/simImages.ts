@@ -56,3 +56,15 @@ export const examImageForEvent = (
   const exam = exams.find((e) => event.startsWith(`${e.label}:`));
   return exam ? images.exams[exam.id] : undefined;
 };
+
+// Pedido do usuário (2026-12-15): o ECG aparece sem laudo, mas o aluno pode pedir ao preceptor que
+// o interprete. A interpretação entra na conversa como um evento, para o feedback saber que ele pediu ajuda.
+const INTERPRETATION_PREFIX = 'Interpretação do preceptor';
+
+export const interpretationEvent = (examLabel: string, result: string): string =>
+  `${INTERPRETATION_PREFIX} (pedida pelo aluno) para ${examLabel}: ${result}`;
+
+export const interpretationKey = (examLabel: string): string =>
+  `${INTERPRETATION_PREFIX} (pedida pelo aluno) para ${examLabel}`;
+
+export const isInterpretationEvent = (event: string): boolean => event.startsWith(INTERPRETATION_PREFIX);

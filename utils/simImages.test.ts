@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPARISON_CASES } from './simComparison';
-import { examImageForEvent, SIM_CASE_IMAGES, simMood } from './simImages';
+import { examImageForEvent, interpretationEvent, interpretationKey, isInterpretationEvent, SIM_CASE_IMAGES, simMood } from './simImages';
 
 describe('SIM_CASE_IMAGES', () => {
   it('tem imagens para todos os casos do teste', () => {
@@ -44,5 +44,15 @@ describe('examImageForEvent', () => {
   it('não devolve imagem para exame sem imagem ou caso sem ficha', () => {
     expect(examImageForEvent('Sinais vitais e glicemia capilar: PA 94x58', exams, images)).toBeUndefined();
     expect(examImageForEvent('ECG de 12 derivações: x', exams, undefined)).toBeUndefined();
+  });
+});
+
+describe('interpretação pedida ao preceptor', () => {
+  it('vira um evento reconhecível, com chave igual ao trecho antes dos dois-pontos', () => {
+    const e = interpretationEvent('ECG de 12 derivações', 'Supra em DII, DIII e aVF.');
+    expect(isInterpretationEvent(e)).toBe(true);
+    expect(e.split(':')[0]).toBe(interpretationKey('ECG de 12 derivações'));
+    expect(e.endsWith('Supra em DII, DIII e aVF.')).toBe(true);
+    expect(isInterpretationEvent('ECG de 12 derivações: x')).toBe(false);
   });
 });

@@ -2764,6 +2764,9 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   escrito, para o aluno ler o traçado, e o laudo continua indo para a IA. Os cartões de UBS e Emergência em
   `/simulators` ganharam a foto do cenário. Regra: nada de imagem de terceiros, e exame gerado por IA só entra
   depois de revisão.
+- 2026-12-15 (pedido do usuário): embaixo do ECG há o botão "Pedir ao preceptor para interpretar". Ele mostra o
+  laudo como uma fala do preceptor e registra o pedido na conversa (`interpretationEvent` em `utils/simImages.ts`),
+  para o feedback saber que o aluno pediu ajuda. Não chama a IA, então não tem custo.
 
 ---
 

@@ -7,7 +7,7 @@ import {
   applyFreeFeedback, applyFreeTurn, freeCostUsd, freeSessionResult, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
-import { examImageForEvent, SIM_CASE_IMAGES, simMood } from '../../../utils/simImages';
+import { examImageForEvent, interpretationEvent, interpretationKey, isInterpretationEvent, SIM_CASE_IMAGES, simMood } from '../../../utils/simImages';
 
 // Atendimento livre (pedido do usuário em 2026-12-15, só admin por enquanto): o admin digita como
 // aluno, pede exames por botão e vê paciente e preceptor como o aluno veria. A resposta descartada
@@ -87,8 +87,8 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     }
   };
 
-  const requestExam = (label: string, result: string) => {
-    setSession((prev) => ({ ...prev, pendingEvents: [...prev.pendingEvents, `${label}: ${result}`] }));
+  const addEvent = (event: string) => {
+    setSession((prev) => ({ ...prev, pendingEvents: [...prev.pendingEvents, event] }));
   };
 
   const download = () => {
@@ -109,22 +109,41 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   const lastTurn = session.turns[session.turns.length - 1];
   const mood = simMood(Boolean(lastTurn?.intervention), finished);
 
+  const requested = new Set([...session.turns.flatMap((t) => (t.event ? t.event.split(' | ') : [])), ...session.pendingEvents].map((e) => e.split(':')[0]));
+
   const resultLine = (e: string) => {
+    if (isInterpretationEvent(e)) {
+      return (
+        <p key={e} className="bg-purple-50 border border-purple-200 rounded-lg p-2 text-xs">
+          <strong>Preceptor (interpretação que você pediu):</strong> {e.slice(e.indexOf(':') + 2)}
+        </p>
+      );
+    }
     const img = examImageForEvent(e, info?.exams, images);
+    const label = e.split(':')[0];
+    const canAsk = img && !finished && !requested.has(interpretationKey(label));
     return (
       <div key={e} className="bg-gray-100 rounded-lg p-2 italic text-gray-600 text-xs space-y-2">
         {/* Com imagem, o aluno lê o traçado sozinho: o laudo escrito segue só para a IA (preceptor e feedback). */}
         <p>[Resultado] {img ? `${e.split(':')[0]}: veja o traçado abaixo (clique para ampliar).` : e}</p>
         {img && (
           <a href={img} target="_blank" rel="noreferrer" title="Abrir em tamanho real">
-            <img src={img} alt={e.split(':')[0]} loading="lazy" className="w-full rounded-md border bg-white" />
+            <img src={img} alt={label} loading="lazy" className="w-full rounded-md border bg-white" />
           </a>
+        )}
+        {canAsk && (
+          <button
+            onClick={() => addEvent(interpretationEvent(label, e.slice(label.length + 2)))}
+            disabled={busy !== ''}
+            className="not-italic px-3 py-1.5 rounded-lg border border-purple-300 text-purple-800 bg-white text-[11px] font-bold hover:border-purple-600 disabled:opacity-40"
+          >
+            Pedir ao preceptor para interpretar
+          </button>
         )}
       </div>
     );
   };
 
-  const requested = new Set([...session.turns.flatMap((t) => (t.event ? t.event.split(' | ') : [])), ...session.pendingEvents].map((e) => e.split(':')[0]));
 
   return (
     <div className="bg-white p-6 md:p-8 rounded-[2.5rem] border shadow-sm">
@@ -215,7 +234,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
                   {info.exams.map((exam) => (
                     <button
                       key={exam.id}
-                      onClick={() => requestExam(exam.label, exam.result)}
+                      onClick={() => addEvent(`${exam.label}: ${exam.result}`)}
                       disabled={busy !== '' || requested.has(exam.label)}
                       className="px-3 py-1.5 rounded-lg border border-gray-200 text-[11px] text-[#003366] hover:border-[#003366] disabled:opacity-40"
                     >
