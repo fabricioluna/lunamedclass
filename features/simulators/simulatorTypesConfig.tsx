@@ -119,6 +119,7 @@ export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
     description: 'Ambulatório de especialidades: seguimento de doenças crônicas e ajuste de tratamento.',
     icon: <Stethoscope className="w-8 h-8 text-[#D4A017]" />,
     status: 'em-teste',
+    image: '/plantao/consult-consultorio.webp',
   },
   {
     title: 'Cirurgia',
