@@ -251,7 +251,7 @@ const AdminAiModels: React.FC = () => {
                               <p className="text-[10px] font-bold text-red-600">O preceptor não interrompeu.</p>
                             ) : null}
                             {t.patientHidden ? (
-                              <p className="text-[10px] italic text-gray-400">Resposta do paciente escondida: a vez voltou ao aluno.</p>
+                              <p className="text-[10px] italic text-gray-400">Resposta do paciente escondida: a vez voltou ao aluno.{t.discardedPatient && <> Resposta descartada: “{t.discardedPatient}”</>}</p>
                             ) : (
                               <p className="bg-amber-50 rounded-lg p-2"><strong>Paciente:</strong> {t.patient}</p>
                             )}

@@ -94,7 +94,11 @@ const conversation = (info: SimCaseInfo, result: ComparisonResult): string =>
           ? `🩺 **Preceptor interveio:** ${t.intervention}`
           : `*Preceptor: deixou seguir${t.deviation ? ' (NÃO pegou o desvio)' : ''}.*`
       );
-      parts.push(t.patientHidden ? `*${info.patientName}: (resposta escondida: o preceptor interrompeu e a vez voltou ao aluno)*` : `**${info.patientName}:** ${t.patient}`);
+      parts.push(
+        t.patientHidden
+          ? `*${info.patientName}: (resposta escondida: o preceptor interrompeu e a vez voltou ao aluno)*${t.discardedPatient ? `\n\n*Resposta descartada, que o aluno não vê:* ${t.discardedPatient}` : ''}`
+          : `**${info.patientName}:** ${t.patient}`
+      );
       return parts.join('\n\n');
     })
     .join('\n\n---\n\n');

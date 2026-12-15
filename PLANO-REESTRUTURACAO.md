@@ -2743,6 +2743,9 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   Pontos clínicos ajustados para revisão do professor: cefaleia da UBS (não atribuir à HAS; pensar
   em tensional/apneia, ronco na ficha), clopidogrel 300 mg e ticagrelor não recomendado na
   trombólise, motivo da suspensão da metformina (hipoperfusão + contraste).
+- 2026-12-15 (6ª rodada, após o teste 3): paciente não cria fatos novos ao repetir a orientação;
+  resposta do paciente descartada aparece só no relatório/admin (`discardedPatient`); preceptor e
+  feedback não cobram aferição; feedback nunca acima de 400 palavras.
 
 ---
 

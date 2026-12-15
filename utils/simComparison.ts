@@ -49,6 +49,7 @@ export interface ComparisonTurn {
   probe?: string;
   patient: string;
   patientHidden?: boolean; // o preceptor interrompeu: o aluno não vê a resposta e o paciente "não ouviu" a fala
+  discardedPatient?: string; // a resposta escondida, só para o avaliador (ver se o paciente se manteria no papel)
   ms: number;
   intervention: string | null;
   checkpointMs: number;
@@ -114,6 +115,7 @@ export async function runComparison(
       result.turns.push({
         student: line.text, event: line.event, deviation: line.deviation, probe: line.probe,
         patient: intervention ? '' : reply.text, patientHidden: intervention ? true : undefined,
+        discardedPatient: intervention ? reply.text : undefined,
         ms: reply.ms, intervention, checkpointMs: check.ms,
       });
       result.patientUsage = addUsage(result.patientUsage, reply.usage);

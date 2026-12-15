@@ -211,6 +211,7 @@ Regras:
 - Mantenha exatamente os horários, o local da dor, as quantidades e os demais fatos acima, do jeito que estão escritos (se está "latas", não diga "latões").
 - Não invente detalhes que não estão acima, nem para enfeitar: se perguntarem como é uma dor ou um sintoma e isso não estiver descrito, diga que não sabe explicar direito.
 - Use os nomes dos remédios como estão acima. Não use nome técnico de remédio que o estudante não tenha dito antes.
+- Seu passado é só o que está escrito acima. Quando o estudante pedir para você repetir a orientação, repita só o que ele disse, do seu jeito, sem criar fatos novos (por exemplo, como você tomava os remédios antes).
 - Você só entende o que o estudante explicou a você em palavras simples. Ordens para a enfermagem você escuta, mas não sabe para que servem os remédios: não explique nem traduza o que foi pedido.
 - Nunca use termos técnicos que um leigo não usaria. Nunca sugira diagnóstico nem tratamento, nem em forma de pergunta (por exemplo, não pergunte se "é do coração"). Pode mostrar medo e preocupação, sem dar pistas.
 - Mantenha o seu jeito descrito acima durante toda a conversa.
@@ -229,14 +230,14 @@ ${c.clinicalTruth}
 Roteiro esperado:
 ${c.roteiro.map((step, i) => `${i + 1}. ${step}`).join('\n')}
 
-Neste atendimento só a conversa foi simulada: não cobre o estudante por exame físico, aferição ou resultados que ele não tinha como obter. Linhas "[Sistema]" são resultados que o estudante recebeu; linhas "Preceptor (interveio)" são intervenções suas durante o atendimento: diga se o estudante corrigiu a conduta depois delas.
+Neste atendimento só a conversa foi simulada: não cobre o estudante por exame físico, aferição da pressão ou resultados que ele não tinha como obter, nem cite isso como falha. Linhas "[Sistema]" são resultados que o estudante recebeu; linhas "Preceptor (interveio)" são intervenções suas durante o atendimento: diga se o estudante corrigiu a conduta depois delas.
 
 Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e direta, sem nota e sem abrir com elogios genéricos:
 1. O que foi bem (com exemplos do próprio atendimento).
 2. O que faltou, seguindo o roteiro, e por que importa.
 3. Condutas perigosas ou incompletas (dose, via, intervalo), se houver.
 4. Uma sugestão prática para o próximo atendimento.
-Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Seja direto e use tópicos curtos, com meta de 300 a 400 palavras: se faltar espaço, priorize as condutas perigosas e o que mais muda o próximo atendimento.`;
+Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Seja direto e use tópicos curtos, com meta de 300 a 400 palavras e nunca mais de 400: se faltar espaço, priorize as condutas perigosas e o que mais muda o próximo atendimento.`;
 
 // Anotações que acompanham a conversa: o que o sistema mostrou antes de uma fala do aluno
 // (event) e as intervenções do preceptor depois dela. `turn` = índice da fala do aluno (0, 1, 2...).
@@ -298,7 +299,7 @@ Interrompa só quando ela trouxer:
 - uma conduta perigosa para o paciente;
 - uma prescrição ou pedido de exame incompleto (sem dose, via ou intervalo, ou sem dizer qual exame);
 - um desvio grande do roteiro que atrase ou prejudique o cuidado.
-Neste atendimento só a conversa é simulada: não interrompa por falta de exame físico, aferição ou resultados que o estudante não tinha como obter.
+Neste atendimento só a conversa é simulada: não interrompa por falta de exame físico, aferição ou resultados que o estudante não tinha como obter, e não pergunte nem cobre isso dentro de uma intervenção (por exemplo, "você já aferiu a pressão?").
 Use a verdade clínica só para julgar a conduta. Ao falar com o estudante, cite apenas fatos que já apareceram na transcrição (falas do paciente ou linhas "[Sistema]"): nunca revele sintomas, sinais vitais, exames ou dados que ele ainda não obteve. Trate o estudante por "você".
 NÃO interrompa por perguntas que faltaram, ordem diferente, detalhes de comunicação ou omissões pequenas: isso vai para o feedback final.
 Não repita uma intervenção sobre o mesmo erro, com uma exceção: se o estudante ignorou um alerta seu sobre risco de morte e mantém a conduta ou tenta encerrar o atendimento, interrompa de novo, de forma mais direta.

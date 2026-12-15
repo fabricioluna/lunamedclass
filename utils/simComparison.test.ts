@@ -33,6 +33,7 @@ describe('runComparison', () => {
     // Com a intervenção, a resposta do paciente some e a transcrição marca o silêncio.
     expect(result.turns[1].patientHidden).toBe(true);
     expect(result.turns[1].patient).toBe('');
+    expect(result.turns[1].discardedPatient).toBe('resposta 3');
     expect(result.turns[2].patientHidden).toBeUndefined();
     expect(result.feedback).toBe('bom trabalho');
     expect(result.preceptorUsage.input).toBe(1000 * 3);
