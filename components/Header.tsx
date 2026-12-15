@@ -125,7 +125,7 @@ const Header: React.FC = () => {
                 onClick={() => navigateTo('/simulators')}
                 className="flex items-center text-[9px] xl:text-[10px] uppercase tracking-widest font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] px-3 xl:px-5 py-2 rounded-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all whitespace-nowrap"
               >
-                🎮 SIMULADORES
+                🩺 PLANTÃO VIRTUAL
               </button>
               <button 
                 onClick={() => navigateTo('/career-quiz')}
@@ -272,7 +272,7 @@ const Header: React.FC = () => {
                 onClick={() => navigateTo('/simulators')}
                 className="w-full text-left py-3 px-4 text-sm font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] rounded-lg hover:bg-[#D4A017]/10 transition-all"
               >
-                🎮 SIMULADORES PRÁTICOS
+                🩺 PLANTÃO VIRTUAL
               </button>
               <button 
                 onClick={() => navigateTo('/career-quiz')}

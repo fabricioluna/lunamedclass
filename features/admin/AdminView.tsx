@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Question, OsceStation, LabSimulation, ReferenceMaterial, QuizResult, FeatureFlag, AnalyticsResult, AcademicUnit } from '../../types';
-import { Layers, BarChart3, FileText, ClipboardList, Stethoscope, Microscope, BookOpen, Lock, BrainCircuit, ShieldAlert, UserCheck, CheckCircle, XCircle, ToggleRight, Zap, Tags, Shield, UserCog } from 'lucide-react';
+import { Layers, BarChart3, FileText, ClipboardList, Stethoscope, Microscope, BookOpen, Lock, BrainCircuit, ShieldAlert, UserCheck, CheckCircle, XCircle, ToggleRight, Zap, Tags, Shield, UserCog, Bot } from 'lucide-react';
 
 import { useData } from '../../contexts/DataContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -21,6 +21,7 @@ import AdminQuestions from './components/AdminQuestions';
 import AdminLab from './components/AdminLab';
 import AdminOsce from './components/AdminOsce';
 import AdminAiTrial from './components/AdminAiTrial';
+import AdminAiModels from './components/AdminAiModels';
 import AdminThemes from './components/AdminThemes';
 import AdminReferences from './components/AdminReferences';
 import AdminDisciplines from './components/AdminDisciplines';
@@ -30,7 +31,7 @@ import AdminTagList from './components/AdminTagList';
 import AdminPeriods from './components/AdminPeriods';
 import AdminUserAccess from './components/AdminUserAccess';
 
-type AdminTab = 'requests' | 'questions' | 'osce' | 'stats' | 'analytics' | 'references' | 'materials' | 'themes' | 'lab' | 'access' | 'flags' | 'areas' | 'subareas' | 'periods' | 'users';
+type AdminTab = 'requests' | 'questions' | 'osce' | 'stats' | 'analytics' | 'references' | 'materials' | 'themes' | 'lab' | 'access' | 'flags' | 'areas' | 'subareas' | 'periods' | 'users' | 'aiModels';
 
 interface AdminViewProps {
   onBack: () => void;
@@ -242,6 +243,7 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
           { id: 'subareas', label: 'Subáreas de Conhecimento', icon: <Tags size={16}/> },
           { id: 'questions', label: 'Questões', icon: <FileText size={16}/> },
           { id: 'osce', label: 'OSCE', icon: <Stethoscope size={16}/> },
+          { id: 'aiModels', label: 'Modelos de IA', icon: <Bot size={16}/> },
           { id: 'lab', label: 'Lab Virtual', icon: <Microscope size={16}/> },
           { id: 'references', label: 'Referências', icon: <BookOpen size={16}/> },
           { id: 'materials', label: 'Materiais', icon: <ClipboardList size={16}/> },
@@ -489,6 +491,8 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
           onClearLab={handleClearLab}
         />
       )}
+
+      {activeTab === 'aiModels' && <AdminAiModels />}
 
       {activeTab === 'osce' && (
         <>

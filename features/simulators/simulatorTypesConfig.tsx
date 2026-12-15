@@ -1,5 +1,5 @@
 import React from 'react';
-import { Activity, Gamepad2, Microscope, Pill, ClipboardList, FileSearch, Stethoscope } from 'lucide-react';
+import { Activity, Gamepad2, Microscope, Pill, ClipboardList, FileSearch, Home, Scissors, Siren, Stethoscope } from 'lucide-react';
 
 export interface SimulatorTypeConfig {
   slug: string;
@@ -15,12 +15,6 @@ export interface SimulatorTypeConfig {
 // Estático (`clinical`) e RPG Guiado (`guided`). Os motores `rpg` (Luna Engine) e `ai` (Paciente
 // Virtual) continuam no código, mas sem cartão: ver PLANO-REESTRUTURACAO.md.
 export const stationModeMatchesType = (stationMode: string, matchValue: string): boolean => stationMode === matchValue;
-
-export interface ComingSoonSimulatorType {
-  title: string;
-  description: string;
-  icon: React.ReactNode;
-}
 
 // Fonte única de título/descrição/ícone/destino dos tipos de simulador em /simulators — usada
 // tanto pela lista de tipos (views/SimulatorsView.tsx) quanto pelo seletor de disciplina que
@@ -93,29 +87,43 @@ export const AVAILABLE_SIMULATOR_TYPES: SimulatorTypeConfig[] = [
   },
 ];
 
-// Planos reais do usuário, ainda sem implementação nenhuma — ficam "Em breve" em vez de
-// linkar pra rota inexistente. "Interpretação de Exames" aqui é o simulador amplo planejado
-// (análise crítica de exames), diferente de "Laboratório de Exames" acima (identificação de
-// imagem, já real) — nomes parecidos de propósito, mas são coisas diferentes.
-export const COMING_SOON_SIMULATOR_TYPES: ComingSoonSimulatorType[] = [
+// Hospital virtual com pacientes de IA, exclusivo VIP (decisão do usuário em 2026-12-15): só estes
+// cenários existem; outros, como Cirurgia, abrem no futuro. Enquanto a tela do aluno não existe,
+// os três em teste aparecem sem link. Substituem os antigos planos "Em breve" (Prescrição,
+// Interpretação de Exames, Propedêutica, Evolução) e os motores RPG IA / Paciente Virtual.
+export interface VirtualPatientScenario {
+  title: string;
+  description: string;
+  icon: React.ReactNode;
+  status: 'em-teste' | 'em-breve';
+  image?: string; // cenário ilustrado (public/plantao/), aprovado pelo usuário em 2026-12-15
+}
+
+export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
   {
-    title: 'Prescrição Farmacológica',
-    description: 'Prática de escolha posológica, interações medicamentosas e preenchimento de receitas.',
-    icon: <Pill className="w-8 h-8 text-[#D4A017]" />,
+    title: 'UBS',
+    description: 'Consultas na atenção básica: anamnese, exame, prescrição completa e orientação do paciente.',
+    icon: <Home className="w-8 h-8 text-[#D4A017]" />,
+    status: 'em-teste',
+    image: '/plantao/ubs-consultorio.webp',
   },
   {
-    title: 'Interpretação de Exames',
-    description: 'Análise crítica de exames laboratoriais, gasometrias, ECG e exames de imagem.',
-    icon: <FileSearch className="w-8 h-8 text-[#D4A017]" />,
+    title: 'Emergência',
+    description: 'Pronto-socorro: reconhecer o grave, pedir os exames certos e agir no tempo certo.',
+    icon: <Siren className="w-8 h-8 text-[#D4A017]" />,
+    status: 'em-teste',
+    image: '/plantao/emerg-sala.webp',
   },
   {
-    title: 'Propedêutica',
-    description: 'Refinamento de manobras de exame físico, palpação, percussão e ausculta semiológica.',
+    title: 'Consultório de especialidade',
+    description: 'Ambulatório de especialidades: seguimento de doenças crônicas e ajuste de tratamento.',
     icon: <Stethoscope className="w-8 h-8 text-[#D4A017]" />,
+    status: 'em-teste',
   },
   {
-    title: 'Evolução Clínico-Hospitalar',
-    description: 'Construção e registro técnico da evolução diária de pacientes internados.',
-    icon: <Activity className="w-8 h-8 text-[#D4A017]" />,
+    title: 'Cirurgia',
+    description: 'Atendimento cirúrgico: avaliação, indicação e cuidados perioperatórios.',
+    icon: <Scissors className="w-8 h-8 text-[#D4A017]" />,
+    status: 'em-breve',
   },
 ];
