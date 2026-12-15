@@ -96,6 +96,7 @@ export interface VirtualPatientScenario {
   description: string;
   icon: React.ReactNode;
   status: 'em-teste' | 'em-breve';
+  image?: string; // cenário ilustrado (public/plantao/), aprovado pelo usuário em 2026-12-15
 }
 
 export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
@@ -104,12 +105,14 @@ export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
     description: 'Consultas na atenção básica: anamnese, exame, prescrição completa e orientação do paciente.',
     icon: <Home className="w-8 h-8 text-[#D4A017]" />,
     status: 'em-teste',
+    image: '/plantao/ubs-consultorio.webp',
   },
   {
     title: 'Emergência',
     description: 'Pronto-socorro: reconhecer o grave, pedir os exames certos e agir no tempo certo.',
     icon: <Siren className="w-8 h-8 text-[#D4A017]" />,
     status: 'em-teste',
+    image: '/plantao/emerg-sala.webp',
   },
   {
     title: 'Consultório de especialidade',

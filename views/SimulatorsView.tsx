@@ -22,7 +22,7 @@ const SimulatorsView: React.FC = () => (
         {VIRTUAL_PATIENT_SCENARIOS.map((scenario) => (
           <div
             key={scenario.title}
-            className={`relative bg-white border rounded-2xl p-6 shadow-sm flex flex-col justify-between cursor-not-allowed ${
+            className={`relative bg-white border rounded-2xl p-6 shadow-sm flex flex-col justify-start cursor-not-allowed overflow-hidden ${
               scenario.status === 'em-breve' ? 'border-gray-100 opacity-70 grayscale' : 'border-gray-200'
             }`}
           >
@@ -33,6 +33,9 @@ const SimulatorsView: React.FC = () => (
             >
               {scenario.status === 'em-breve' ? <><Clock size={11} /> Em breve</> : <><FlaskConical size={11} /> Em teste</>}
             </div>
+            {scenario.image && (
+              <img src={scenario.image} alt="" loading="lazy" className="-mx-6 -mt-6 mb-4 h-36 w-[calc(100%+3rem)] max-w-none object-cover" />
+            )}
             <div>
               <div className="p-3 bg-[#003366]/5 rounded-xl w-fit mb-4">{scenario.icon}</div>
               <h3 className="text-lg font-bold text-[#003366]">{scenario.title}</h3>

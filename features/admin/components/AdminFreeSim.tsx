@@ -7,6 +7,7 @@ import {
   applyFreeFeedback, applyFreeTurn, freeCostUsd, freeSessionResult, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
+import { examImageForEvent, SIM_CASE_IMAGES, simMood } from '../../../utils/simImages';
 
 // Atendimento livre (pedido do usuário em 2026-12-15, só admin por enquanto): o admin digita como
 // aluno, pede exames por botão e vê paciente e preceptor como o aluno veria. A resposta descartada
@@ -104,6 +105,25 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     URL.revokeObjectURL(url);
   };
 
+  const images = info ? SIM_CASE_IMAGES[info.id] : undefined;
+  const lastTurn = session.turns[session.turns.length - 1];
+  const mood = simMood(Boolean(lastTurn?.intervention), finished);
+
+  const resultLine = (e: string) => {
+    const img = examImageForEvent(e, info?.exams, images);
+    return (
+      <div key={e} className="bg-gray-100 rounded-lg p-2 italic text-gray-600 text-xs space-y-2">
+        {/* Com imagem, o aluno lê o traçado sozinho: o laudo escrito segue só para a IA (preceptor e feedback). */}
+        <p>[Resultado] {img ? `${e.split(':')[0]}: veja o traçado abaixo (clique para ampliar).` : e}</p>
+        {img && (
+          <a href={img} target="_blank" rel="noreferrer" title="Abrir em tamanho real">
+            <img src={img} alt={e.split(':')[0]} loading="lazy" className="w-full rounded-md border bg-white" />
+          </a>
+        )}
+      </div>
+    );
+  };
+
   const requested = new Set([...session.turns.flatMap((t) => (t.event ? t.event.split(' | ') : [])), ...session.pendingEvents].map((e) => e.split(':')[0]));
 
   return (
@@ -145,12 +165,32 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
 
       {info && (
         <div className="space-y-4">
-          <p className="text-xs text-gray-600 bg-gray-50 rounded-xl p-3"><strong>{info.title.split(':')[0]}:</strong> {info.setting} Paciente: {info.patientName}.</p>
+          {images ? (
+            <div className="relative rounded-2xl overflow-hidden border">
+              <img src={images.scene} alt="" className="w-full h-40 md:h-52 object-cover" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent" />
+              <div className="absolute bottom-3 left-3 right-3 flex items-end gap-3">
+                <img
+                  src={images.portraits[mood]}
+                  alt={info.patientName}
+                  className="w-24 h-24 md:w-32 md:h-32 rounded-2xl border-4 border-white object-cover shadow-lg transition-all"
+                />
+                {images.companion && (
+                  <img src={images.companion.src} alt={images.companion.label} title={images.companion.label} className="w-14 h-14 md:w-16 md:h-16 rounded-xl border-2 border-white object-cover shadow" />
+                )}
+                <p className="text-[11px] md:text-xs text-white leading-snug">
+                  <strong>{info.title.split(':')[0]}:</strong> {info.setting} Paciente: {info.patientName}.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-gray-600 bg-gray-50 rounded-xl p-3"><strong>{info.title.split(':')[0]}:</strong> {info.setting} Paciente: {info.patientName}.</p>
+          )}
 
           <div className="space-y-2 max-h-[32rem] overflow-y-auto pr-1 text-sm">
             {session.turns.map((t, i) => (
               <div key={i} className="space-y-1">
-                {t.event?.split(' | ').map((e) => <p key={e} className="bg-gray-100 rounded-lg p-2 italic text-gray-600 text-xs">[Resultado] {e}</p>)}
+                {t.event?.split(' | ').map(resultLine)}
                 <p className="bg-blue-50 rounded-lg p-2"><strong>Você:</strong> {t.student}</p>
                 {t.intervention && <p className="bg-purple-50 border border-purple-200 rounded-lg p-2"><strong>Preceptor:</strong> {t.intervention}</p>}
                 {t.patientHidden ? (
@@ -160,7 +200,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
                 )}
               </div>
             ))}
-            {session.pendingEvents.map((e) => <p key={e} className="bg-gray-100 rounded-lg p-2 italic text-gray-600 text-xs">[Resultado] {e}</p>)}
+            {session.pendingEvents.map(resultLine)}
             {session.feedback && (
               <div className="bg-emerald-50 rounded-xl p-3 text-xs leading-relaxed whitespace-pre-wrap"><strong className="block mb-1">Feedback do preceptor</strong>{session.feedback}</div>
             )}

@@ -2755,6 +2755,15 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   Emergência, Consultório "em teste", sem link até existir a tela do aluno; Cirurgia "em breve"),
   em `VIRTUAL_PATIENT_SCENARIOS`. Laboratórios e OSCE saíram da página e seguem pelo caminho da
   disciplina; `/simulators/:typeSlug` continua para links antigos. Os 4 "Em breve" antigos saíram.
+- 2026-12-15 (ilustrações, aprovadas pelo usuário no lugar do professor, que está de férias): 11 imagens geradas
+  no Gemini e revisadas, com os ECGs medidos derivação por derivação. O ECG de 12 derivações foi refeito uma vez
+  porque o supra estava fraco, e a tela do monitor da sala do PS foi desfocada porque mostrava sinais vitais
+  diferentes dos do caso. Elas ficam em `public/plantao/` (webp) e o mapa caso → imagens está em
+  `utils/simImages.ts`. No atendimento livre aparecem o cenário, o retrato com 3 expressões (neutro, tenso logo
+  após uma intervenção do preceptor, aliviado no fim) e a acompanhante. Os ECGs aparecem como imagem sem o laudo
+  escrito, para o aluno ler o traçado, e o laudo continua indo para a IA. Os cartões de UBS e Emergência em
+  `/simulators` ganharam a foto do cenário. Regra: nada de imagem de terceiros, e exame gerado por IA só entra
+  depois de revisão.
 
 ---
 
