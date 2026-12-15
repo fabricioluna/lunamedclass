@@ -29,6 +29,7 @@ export interface SimCaseInfo {
   personality: string;
   clinicalTruth: string;
   roteiro: string[];
+  exams?: { id: string; label: string; result: string }[];
 }
 
 export interface SimNote {

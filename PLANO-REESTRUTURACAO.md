@@ -2746,6 +2746,11 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
 - 2026-12-15 (6ª rodada, após o teste 3): paciente não cria fatos novos ao repetir a orientação;
   resposta do paciente descartada aparece só no relatório/admin (`discardedPatient`); preceptor e
   feedback não cobram aferição; feedback nunca acima de 400 palavras.
+- 2026-12-15 (atendimento livre, só admin): Admin → Modelos de IA ganhou "Atendimento livre": o
+  admin digita como aluno, pede exames por botão (`exams` na ficha, resultado vira [Sistema]), vê
+  preceptor e paciente (resposta descartada visível só ali), encerra com feedback e baixa relatório.
+  Prompts do preceptor/feedback têm modo `free` (cobra exame não pedido) e `script` (só conversa).
+  Lógica em `utils/freeSim.ts`. Usuário quer um guia editável por caso (Claude Doc) para o professor.
 
 ---
 

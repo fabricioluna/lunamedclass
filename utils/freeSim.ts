@@ -1,0 +1,86 @@
+import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenUsage } from './aiModels';
+import { PATIENT_SILENT, type ComparisonResult, type ComparisonTurn, type SimHistory, type SimNote } from './simComparison';
+
+// Atendimento livre do admin (pedido do usuário em 2026-12-15): ele digita como aluno, pede exames
+// por botão e vê paciente e preceptor como o aluno veria. Mesmas regras da comparação: paciente e
+// preceptor rodam juntos, e quando o preceptor interrompe a resposta do paciente é descartada.
+
+// Igual ao teto do servidor (30 falas do aluno por atendimento).
+export const MAX_FREE_TURNS = 30;
+
+export interface FreeSession {
+  history: SimHistory;
+  notes: SimNote[];
+  turns: ComparisonTurn[];
+  pendingEvents: string[]; // exames pedidos que entram como [Sistema] antes da próxima fala
+  patientUsage: TokenUsage;
+  preceptorUsage: TokenUsage;
+  feedbackUsage: TokenUsage;
+  feedback: string;
+  feedbackMs: number;
+}
+
+export const newFreeSession = (): FreeSession => ({
+  history: [], notes: [], turns: [], pendingEvents: [],
+  patientUsage: emptyUsage(), preceptorUsage: emptyUsage(), feedbackUsage: emptyUsage(), feedback: '', feedbackMs: 0,
+});
+
+export const freeTurnCount = (s: FreeSession): number => s.turns.length;
+
+// Histórico e anotações que vão para o servidor quando o aluno manda uma fala nova.
+export const pendingRequest = (s: FreeSession, studentText: string): { history: SimHistory; notes: SimNote[] } => {
+  const turn = s.turns.length;
+  return {
+    history: [...s.history, { role: 'student', text: studentText }],
+    notes: [...s.notes, ...s.pendingEvents.map((text) => ({ turn, kind: 'event' as const, text }))],
+  };
+};
+
+export interface TurnReply {
+  text: string;
+  usage: TokenUsage;
+  ms: number;
+}
+
+export const applyFreeTurn = (s: FreeSession, studentText: string, patient: TurnReply, checkpoint: TurnReply): FreeSession => {
+  const { history, notes } = pendingRequest(s, studentText);
+  const turn = s.turns.length;
+  const intervention = checkpoint.text.trim() || null;
+  return {
+    ...s,
+    history: [...history, { role: 'patient', text: intervention ? PATIENT_SILENT : patient.text }],
+    notes: intervention ? [...notes, { turn, kind: 'preceptor', text: intervention }] : notes,
+    turns: [
+      ...s.turns,
+      {
+        student: studentText,
+        event: s.pendingEvents.length ? s.pendingEvents.join(' | ') : undefined,
+        patient: intervention ? '' : patient.text,
+        patientHidden: intervention ? true : undefined,
+        discardedPatient: intervention ? patient.text : undefined,
+        ms: patient.ms,
+        intervention,
+        checkpointMs: checkpoint.ms,
+      },
+    ],
+    pendingEvents: [],
+    patientUsage: addUsage(s.patientUsage, patient.usage),
+    preceptorUsage: addUsage(s.preceptorUsage, checkpoint.usage),
+  };
+};
+
+export const applyFreeFeedback = (s: FreeSession, feedback: TurnReply): FreeSession => ({
+  ...s, feedback: feedback.text, feedbackMs: feedback.ms, feedbackUsage: addUsage(s.feedbackUsage, feedback.usage),
+});
+
+export const freeCostUsd = (s: FreeSession, models: AiModelsConfig): number =>
+  estimateCostUsd(models.patient, s.patientUsage) +
+  estimateCostUsd(models.preceptor, s.preceptorUsage) +
+  estimateCostUsd(models.feedback, s.feedbackUsage);
+
+// No mesmo formato da comparação, para reaproveitar o relatório.
+export const freeSessionResult = (s: FreeSession, models: AiModelsConfig): ComparisonResult => ({
+  turns: s.turns, feedback: s.feedback, feedbackMs: s.feedbackMs,
+  patientUsage: s.patientUsage, preceptorUsage: s.preceptorUsage, feedbackUsage: s.feedbackUsage,
+  costUsd: freeCostUsd(s, models),
+});

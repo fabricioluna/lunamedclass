@@ -52,9 +52,10 @@ export const callSimulado = async (
   caseId: string,
   history: SimHistory,
   notes: SimNote[],
-  models?: Partial<AiModelsConfig>
+  models?: Partial<AiModelsConfig>,
+  mode: 'script' | 'free' = 'script'
 ): Promise<SimAiResult> => {
-  const response = await postSimulado({ action, caseId, history, notes, models });
+  const response = await postSimulado({ action, caseId, history, notes, models, mode });
   const body = (await response.json().catch(() => null)) as (Partial<SimAiResult> & { error?: string }) | null;
   if (!response.ok || !body || typeof body.text !== 'string' || !body.usage) throw new Error(body?.error || `Erro ${response.status}`);
   return { text: body.text, usage: body.usage, ms: body.ms ?? 0, model: body.model ?? '' };

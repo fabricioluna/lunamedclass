@@ -4,7 +4,7 @@ import { roteiroAiGate } from './_lib/roteiroGate.js';
 import { generate, LlmConfigError } from './_lib/llm.js';
 import {
   buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript, findSimCase, formatTranscript,
-  parseCheckpoint, patientView, sanitizeHistory, sanitizeNotes,
+  parseCheckpoint, patientView, sanitizeHistory, sanitizeNotes, type SimMode,
 } from './_lib/simCase.js';
 import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/aiModels.js';
 
@@ -30,7 +30,7 @@ const isLimited = createRateLimiter({ shortWindowMs: 60_000, shortMax: 150, long
 interface SimRequest {
   method?: string;
   headers: Record<string, string | string[] | undefined>;
-  body: { action?: unknown; caseId?: unknown; history?: unknown; notes?: unknown; models?: unknown };
+  body: { action?: unknown; caseId?: unknown; history?: unknown; notes?: unknown; models?: unknown; mode?: unknown };
 }
 
 interface SimResponse {
@@ -78,6 +78,7 @@ export default async function handler(req: SimRequest, res: SimResponse) {
       ...overrideModels(req.body?.models),
     };
 
+    const mode: SimMode = req.body?.mode === 'free' ? 'free' : 'script';
     const transcript = `Transcrição do atendimento:\n\n${formatTranscript(simCase, history, notes)}`;
     if (action === 'patient') {
       const result = await generate({
@@ -92,7 +93,7 @@ export default async function handler(req: SimRequest, res: SimResponse) {
       const result = await generate({
         modelId: models.preceptor,
         role: 'checkpoint',
-        system: buildCheckpointSystem(simCase),
+        system: buildCheckpointSystem(simCase, mode),
         messages: [{ role: 'user', text: transcript }],
       });
       const intervention = parseCheckpoint(result.text);
@@ -101,7 +102,7 @@ export default async function handler(req: SimRequest, res: SimResponse) {
     const result = await generate({
       modelId: models.feedback,
       role: 'feedback',
-      system: buildPreceptorSystem(simCase),
+      system: buildPreceptorSystem(simCase, mode),
       messages: [{ role: 'user', text: transcript }],
     });
     return res.status(200).json({ ...result, model: models.feedback });

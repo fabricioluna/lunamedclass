@@ -12,6 +12,7 @@ import {
   averageMs, COMPARISON_CASES, interventionStats, runComparison, type ComparisonResult,
 } from '../../../utils/simComparison';
 import { buildSimReport } from '../../../utils/simReport';
+import AdminFreeSim from './AdminFreeSim';
 
 // Modelos de IA dos simulados com pacientes virtuais: o admin escolhe o modelo das falas e o do
 // preceptor, e pode rodar o mesmo caso nas 3 combinações para comparar antes de decidir. Os
@@ -282,6 +283,8 @@ const AdminAiModels: React.FC = () => {
           })}
         </div>
       </div>
+
+      {saved !== null && <AdminFreeSim models={saved} />}
     </div>
   );
 };

@@ -137,3 +137,14 @@ describe('patientView', () => {
     expect(buildPatientSystem(UBS_HIPERTENSAO)).toContain('Não invente detalhes');
   });
 });
+
+describe('atendimento livre (modo free)', () => {
+  it('o preceptor sabe que o aluno pode pedir exames, e cada caso tem exames', () => {
+    expect(buildCheckpointSystem(EMERG_DOR_TORACICA, 'free')).toContain('pode pedir exame físico e exames');
+    expect(buildCheckpointSystem(EMERG_DOR_TORACICA, 'free')).not.toContain('só a conversa é simulada');
+    expect(buildPreceptorSystem(UBS_HIPERTENSAO, 'free')).toContain('O que ele não pediu');
+    expect(buildPreceptorSystem(UBS_HIPERTENSAO)).toContain('só a conversa foi simulada');
+    for (const c of [UBS_HIPERTENSAO, EMERG_DOR_TORACICA]) expect(c.exams.length).toBeGreaterThan(0);
+    expect(buildPatientSystem(EMERG_DOR_TORACICA)).not.toContain('V4R');
+  });
+});
