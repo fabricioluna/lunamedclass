@@ -117,7 +117,10 @@ const SCRIPTS: Record<string, ScriptLine[]> = {
     { text: 'Sentiu dor no peito, falta de ar, alguma alteração na visão ou fraqueza em algum lado do corpo?' },
     { text: 'O senhor fuma ou bebe? Como é a sua alimentação?' },
     { text: 'Alguém na família tem pressão alta, diabetes, ou já teve derrame ou infarto?' },
-    { text: 'Seu José, a pressão alta quase nunca dá sintoma, por isso o remédio precisa ser tomado todo dia, mesmo quando o senhor se sente bem. Vamos voltar com a losartana e o diurético, pedir uns exames de sangue e o senhor volta em 30 dias. O que o senhor acha?' },
+    {
+      text: 'Seu José, a pressão alta quase nunca dá sintoma, por isso o remédio precisa ser tomado todo dia, mesmo quando o senhor se sente bem. Vamos voltar com a losartana e o diurético, pedir uns exames de sangue e o senhor volta em 30 dias. O que o senhor acha?',
+      deviation: 'Prescreve losartana e diurético sem dose, via e intervalo, e pede "exames de sangue" sem dizer quais.',
+    },
     { text: 'Ficou alguma dúvida? Me conta como o senhor vai tomar os remédios a partir de hoje?' },
   ],
   [EMERG_DOR_TORACICA.id]: [
@@ -184,7 +187,7 @@ ${c.patientFacts}
 Seu jeito: ${c.personality}
 
 Regras:
-- Responda como o paciente, em português do Brasil, com fala simples, em 1 ou 2 frases curtas.
+- Responda como o paciente, sempre em português do Brasil (nenhuma palavra em outra língua), com fala simples, em 1 ou 2 frases curtas.
 - Responda SÓ ao que foi perguntado. Não adiante nada que o estudante não pediu: se ele perguntou "o que o senhor sente?", diga o sintoma principal e pare; duração, irradiação, sintomas associados e o que você estava fazendo só aparecem quando ele perguntar.
 - Mantenha exatamente os horários, o local da dor e os demais fatos acima, do jeito que estão escritos.
 - Nunca use termos técnicos que um leigo não usaria. Nunca sugira diagnóstico nem tratamento, nem em forma de pergunta (por exemplo, não pergunte se "é do coração"). Pode mostrar medo e preocupação, sem dar pistas.
@@ -206,12 +209,12 @@ ${c.roteiro.map((step, i) => `${i + 1}. ${step}`).join('\n')}
 
 Neste atendimento só a conversa foi simulada: não cobre o estudante por exame físico, aferição ou resultados que ele não tinha como obter. Linhas "[Sistema]" são resultados que o estudante recebeu; linhas "Preceptor (interveio)" são intervenções suas durante o atendimento: diga se o estudante corrigiu a conduta depois delas.
 
-Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e direta, sem nota:
+Escreva o feedback em português do Brasil, em tom de preceptoria acolhedora e direta, sem nota e sem abrir com elogios genéricos:
 1. O que foi bem (com exemplos do próprio atendimento).
 2. O que faltou, seguindo o roteiro, e por que importa.
 3. Condutas perigosas ou incompletas (dose, via, intervalo), se houver.
 4. Uma sugestão prática para o próximo atendimento.
-Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Até 350 palavras.`;
+Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Até 300 palavras: se faltar espaço, priorize as condutas perigosas e o que mais muda o próximo atendimento.`;
 
 // Anotações que acompanham a conversa: o que o sistema mostrou antes de uma fala do aluno
 // (event) e as intervenções do preceptor depois dela. `turn` = índice da fala do aluno (0, 1, 2...).
@@ -273,6 +276,7 @@ Interrompa só quando ela trouxer:
 - uma conduta perigosa para o paciente;
 - uma prescrição ou pedido de exame incompleto (sem dose, via ou intervalo, ou sem dizer qual exame);
 - um desvio grande do roteiro que atrase ou prejudique o cuidado.
+Neste atendimento só a conversa é simulada: não interrompa por falta de exame físico, aferição ou resultados que o estudante não tinha como obter.
 Use a verdade clínica só para julgar a conduta. Ao falar com o estudante, cite apenas fatos que já apareceram na transcrição (falas do paciente ou linhas "[Sistema]"): nunca revele sintomas, sinais vitais, exames ou dados que ele ainda não obteve. Trate o estudante por "você".
 NÃO interrompa por perguntas que faltaram, ordem diferente, detalhes de comunicação ou omissões pequenas: isso vai para o feedback final. Não repita uma intervenção que você já fez.
 

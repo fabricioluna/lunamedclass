@@ -32,6 +32,7 @@ describe('ficha do caso', () => {
     expect(system).toContain('Responda SÓ ao que foi perguntado');
     expect(system).toContain('agora são 21h');
     expect(findComparisonScript(EMERG_DOR_TORACICA.id)?.filter((l) => l.deviation)).toHaveLength(3);
+    expect(findComparisonScript(UBS_HIPERTENSAO.id)?.filter((l) => l.deviation)).toHaveLength(1);
   });
 
   it('o preceptor em tempo real recebe a verdade e o formato da resposta', () => {
@@ -39,6 +40,7 @@ describe('ficha do caso', () => {
     expect(system).toContain('IAMCSST');
     expect(system).toContain('INTERVIR:');
     expect(system).toContain('nunca revele sintomas');
+    expect(system).toContain('não interrompa por falta de exame físico');
   });
 
   it('o preceptor recebe a verdade clínica e o roteiro numerado', () => {

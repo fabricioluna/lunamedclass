@@ -8,7 +8,7 @@ import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenU
 // Casos disponíveis na comparação. A ficha e as falas vêm do servidor (ação `case`, só admin):
 // aqui fica só o rótulo do botão, para o diagnóstico não ir no código do site.
 export const COMPARISON_CASES: readonly { id: string; label: string; hint: string }[] = [
-  { id: 'ubs-hipertensao-adesao', label: 'UBS: hipertensão', hint: 'Caso simples, aluno sem erros graves.' },
+  { id: 'ubs-hipertensao-adesao', label: 'UBS: hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada.' },
   { id: 'emerg-iam-inferior-vd', label: 'Emergência: dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.' },
 ];
 

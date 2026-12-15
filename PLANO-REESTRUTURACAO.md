@@ -2728,6 +2728,11 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   config salva sem `feedback` cai no Opus). Paciente responde só ao perguntado (1–2 frases), sem
   pista de diagnóstico, com linha do tempo fixa na ficha; preceptor em tempo real só cita fatos já
   revelados na conversa (Sonnet vazou "sudorese" antes da hora) e confere a ordem das falas no feedback.
+- 2026-12-15 (4ª rodada, após o 2º teste): recomendação final Haiku + Sonnet + Opus (Opus 0 erros
+  de fato em 3 feedbacks; Sonnet errou em 2 de 3). Ajustes: preceptor em tempo real não cobra exame
+  físico neste teste só de conversa; fala 8 da UBS vira desvio planejado (prescrição sem dose);
+  paciente só em português; feedback até 300 palavras, sem elogio genérico na abertura. Dossiê para
+  avaliação externa (Gemini): https://claude.ai/artifact/64h7JcALnUKxBvZoXouhGb
 
 ---
 
