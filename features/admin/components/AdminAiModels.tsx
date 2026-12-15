@@ -19,7 +19,8 @@ import { buildSimReport } from '../../../utils/simReport';
 
 const ROLES: { key: keyof AiModelsConfig; label: string; hint: string }[] = [
   { key: 'patient', label: 'Paciente, família e enfermagem', hint: 'Muitas falas curtas: modelo rápido e barato.' },
-  { key: 'preceptor', label: 'Preceptor e feedback', hint: 'Poucas chamadas com raciocínio clínico: modelo mais forte.' },
+  { key: 'preceptor', label: 'Preceptor durante o atendimento', hint: 'Lê cada fala e decide se interrompe: precisa ser bom e rápido.' },
+  { key: 'feedback', label: 'Feedback final', hint: 'Uma chamada no fim, a que mais precisa ser fiel: modelo mais forte.' },
 ];
 
 const modelLabel = (id: string) => findAiModel(id)?.label ?? id;
@@ -49,7 +50,7 @@ const AdminAiModels: React.FC = () => {
       });
   }, []);
 
-  const isDirty = saved !== null && (saved.patient !== draft.patient || saved.preceptor !== draft.preceptor);
+  const isDirty = saved !== null && (saved.patient !== draft.patient || saved.preceptor !== draft.preceptor || saved.feedback !== draft.feedback);
 
   const handleSave = async () => {
     if (!currentUser) return;
@@ -74,7 +75,7 @@ const AdminAiModels: React.FC = () => {
       const finals = await Promise.all(
         COMPARISON_COMBOS.map((combo, index) =>
           runComparison(
-            { patient: combo.patient, preceptor: combo.preceptor },
+            { patient: combo.patient, preceptor: combo.preceptor, feedback: combo.feedback },
             script,
             (action, history, notes, models) => callSimulado(action, caseId, history, notes, models),
             (partial) => setLive((prev) => prev && prev.map((r, i) => (i === index ? partial : r)))
@@ -88,7 +89,7 @@ const AdminAiModels: React.FC = () => {
           [caseId]: {
             info,
             runs: COMPARISON_COMBOS.map((combo, i) => ({
-              comboLabel: combo.label, models: { patient: combo.patient, preceptor: combo.preceptor }, runAt, result: finals[i],
+              comboLabel: combo.label, models: { patient: combo.patient, preceptor: combo.preceptor, feedback: combo.feedback }, runAt, result: finals[i],
             })),
           },
         };
@@ -129,8 +130,8 @@ const AdminAiModels: React.FC = () => {
           <div>
             <h3 className="text-xl font-black text-[#003366] uppercase tracking-tighter">Modelos de IA dos simulados</h3>
             <p className="text-xs text-gray-500 font-medium mt-1 leading-relaxed">
-              Vale para os simulados com pacientes virtuais. O padrão é {modelLabel(DEFAULT_AI_MODELS.patient)} nas falas e{' '}
-              {modelLabel(DEFAULT_AI_MODELS.preceptor)} no preceptor.
+              Vale para os simulados com pacientes virtuais. O padrão é {modelLabel(DEFAULT_AI_MODELS.patient)} no paciente,{' '}
+              {modelLabel(DEFAULT_AI_MODELS.preceptor)} acompanhando o atendimento e {modelLabel(DEFAULT_AI_MODELS.feedback)} no feedback final.
               {loadError && <> Não foi possível ler a configuração salva; mostrando o padrão.</>}
             </p>
           </div>
@@ -217,7 +218,7 @@ const AdminAiModels: React.FC = () => {
                 <div>
                   <p className="font-black text-[#003366] text-sm">{combo.label}</p>
                   <p className="text-[11px] text-gray-400">
-                    Paciente: {modelLabel(combo.patient)} · Preceptor: {modelLabel(combo.preceptor)}
+                    Paciente: {modelLabel(combo.patient)} · Preceptor: {modelLabel(combo.preceptor)} · Feedback: {modelLabel(combo.feedback)}
                   </p>
                 </div>
 
@@ -263,7 +264,7 @@ const AdminAiModels: React.FC = () => {
 
                     {done && !r.error && (
                       <button
-                        onClick={() => setDraft({ patient: combo.patient, preceptor: combo.preceptor })}
+                        onClick={() => setDraft({ patient: combo.patient, preceptor: combo.preceptor, feedback: combo.feedback })}
                         className="text-[10px] font-black uppercase tracking-widest text-[#003366] border-2 border-[#003366] rounded-xl px-3 py-2 hover:bg-[#003366] hover:text-white transition-all"
                       >
                         Usar esta combinação

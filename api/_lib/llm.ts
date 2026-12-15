@@ -30,8 +30,8 @@ interface Options {
 }
 
 // Falas: respostas curtas e rápidas. Preceptor: espaço para raciocinar e escrever o feedback.
-const MAX_TOKENS: Record<LlmRole, number> = { patient: 2000, checkpoint: 4000, preceptor: 8000 };
-const EFFORT: Record<LlmRole, 'low' | 'medium'> = { patient: 'low', checkpoint: 'low', preceptor: 'medium' };
+const MAX_TOKENS: Record<LlmRole, number> = { patient: 2000, checkpoint: 4000, preceptor: 8000, feedback: 8000 };
+const EFFORT: Record<LlmRole, 'low' | 'medium'> = { patient: 'low', checkpoint: 'low', preceptor: 'medium', feedback: 'medium' };
 
 let anthropicClient: Anthropic | null = null;
 

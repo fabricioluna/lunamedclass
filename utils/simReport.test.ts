@@ -6,14 +6,14 @@ const info = {
   patientFacts: 'Dor há 2 horas', personality: 'Assustado', clinicalTruth: 'IAM inferior', roteiro: ['Pedir ECG'],
 };
 const usage = { input: 0, cacheRead: 0, output: 0 };
-const base = { feedbackMs: 3000, patientUsage: usage, preceptorUsage: usage, costUsd: 0.1 };
+const base = { feedbackMs: 3000, patientUsage: usage, preceptorUsage: usage, feedbackUsage: usage, costUsd: 0.1 };
 
 const cases: ReportCase[] = [
   {
     info,
     runs: [
       {
-        comboLabel: 'Haiku + Opus', models: { patient: 'claude-haiku-5-5', preceptor: 'claude-opus-5-5' }, runAt: '2026-12-15T15:00:00Z',
+        comboLabel: 'Haiku + Opus', models: { patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5' }, runAt: '2026-12-15T15:00:00Z',
         result: {
           ...base, feedback: 'Bom trabalho',
           turns: [
@@ -23,7 +23,7 @@ const cases: ReportCase[] = [
         },
       },
       {
-        comboLabel: 'Gemini', models: { patient: 'gemini-3.5-flash-lite', preceptor: 'gemini-3.8-flash' }, runAt: '2026-12-15T15:00:00Z',
+        comboLabel: 'Gemini', models: { patient: 'gemini-3.5-flash-lite', preceptor: 'gemini-3.8-flash', feedback: 'gemini-3.8-flash' }, runAt: '2026-12-15T15:00:00Z',
         result: {
           ...base, feedback: '', error: 'Chave do Gemini',
           turns: [{ student: 'Gastrite, vai para casa', deviation: 'Sem ECG', patient: 'Tá bom', ms: 1000, intervention: null, checkpointMs: 2000 }],
@@ -46,6 +46,7 @@ describe('buildSimReport', () => {
     expect(report).toContain('> Bom trabalho');
     expect(report).toContain('(NÃO pegou o desvio)');
     expect(report).toContain('**Parou com erro:** Chave do Gemini');
+    expect(report).toContain('Preceptor nas falas: Claude Sonnet 5.5 · Feedback final: Claude Opus 5.5');
   });
 
   it('resume desvios pegos e deixa de fora caso sem rodada', () => {

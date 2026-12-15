@@ -53,7 +53,8 @@ export interface ComparisonResult {
   feedback: string;
   feedbackMs: number;
   patientUsage: TokenUsage;
-  preceptorUsage: TokenUsage;
+  preceptorUsage: TokenUsage; // preceptor acompanhando as falas
+  feedbackUsage: TokenUsage;
   costUsd: number;
   error?: string;
 }
@@ -80,12 +81,15 @@ export async function runComparison(
   onProgress?: (partial: ComparisonResult) => void
 ): Promise<ComparisonResult> {
   const result: ComparisonResult = {
-    turns: [], feedback: '', feedbackMs: 0, patientUsage: emptyUsage(), preceptorUsage: emptyUsage(), costUsd: 0,
+    turns: [], feedback: '', feedbackMs: 0, patientUsage: emptyUsage(), preceptorUsage: emptyUsage(), feedbackUsage: emptyUsage(), costUsd: 0,
   };
   const history: SimHistory = [];
   const notes: SimNote[] = [];
   const updateCost = () => {
-    result.costUsd = estimateCostUsd(models.patient, result.patientUsage) + estimateCostUsd(models.preceptor, result.preceptorUsage);
+    result.costUsd =
+      estimateCostUsd(models.patient, result.patientUsage) +
+      estimateCostUsd(models.preceptor, result.preceptorUsage) +
+      estimateCostUsd(models.feedback, result.feedbackUsage);
   };
 
   try {
@@ -111,7 +115,7 @@ export async function runComparison(
     const feedback = await call('feedback', history, notes, models);
     result.feedback = feedback.text;
     result.feedbackMs = feedback.ms;
-    result.preceptorUsage = addUsage(result.preceptorUsage, feedback.usage);
+    result.feedbackUsage = addUsage(result.feedbackUsage, feedback.usage);
     updateCost();
   } catch (error) {
     result.error = error instanceof Error ? error.message : String(error);

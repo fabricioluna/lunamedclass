@@ -4,22 +4,25 @@ import {
 } from './aiModels';
 
 describe('parseAiModelsConfig', () => {
-  it('usa Haiku + Opus quando não há nada salvo', () => {
-    expect(parseAiModelsConfig(null)).toEqual({ patient: 'claude-haiku-5-5', preceptor: 'claude-opus-5-5' });
+  it('usa Haiku + Sonnet + Opus quando não há nada salvo', () => {
+    expect(parseAiModelsConfig(null)).toEqual({ patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5' });
     expect(DEFAULT_AI_MODELS).toEqual(parseAiModelsConfig(undefined));
   });
 
   it('mantém o que foi salvo quando está na lista', () => {
-    expect(parseAiModelsConfig({ patient: 'gemini-3.5-flash-lite', preceptor: 'gemini-3.8-flash' })).toEqual({
+    expect(parseAiModelsConfig({ patient: 'gemini-3.5-flash-lite', preceptor: 'gemini-3.8-flash', feedback: 'claude-opus-5-5' })).toEqual({
       patient: 'gemini-3.5-flash-lite',
       preceptor: 'gemini-3.8-flash',
+      feedback: 'claude-opus-5-5',
     });
   });
 
   it('troca pelo padrão um id fora da lista, sem afetar o outro papel', () => {
-    expect(parseAiModelsConfig({ patient: 'gpt-qualquer', preceptor: 'claude-sonnet-5-5' })).toEqual({
+    // Config salva antes de existir o papel feedback cai no padrão só nesse papel.
+    expect(parseAiModelsConfig({ patient: 'gpt-qualquer', preceptor: 'claude-opus-5-5' })).toEqual({
       patient: 'claude-haiku-5-5',
-      preceptor: 'claude-sonnet-5-5',
+      preceptor: 'claude-opus-5-5',
+      feedback: 'claude-opus-5-5',
     });
     expect(parseAiModelsConfig({ patient: 42 }).patient).toBe('claude-haiku-5-5');
   });
@@ -27,14 +30,15 @@ describe('parseAiModelsConfig', () => {
 
 describe('combinações de comparação', () => {
   it('são as 3 pedidas e só usam modelos da lista', () => {
-    expect(COMPARISON_COMBOS.map((c) => [c.patient, c.preceptor])).toEqual([
-      ['claude-haiku-5-5', 'claude-opus-5-5'],
-      ['claude-haiku-5-5', 'claude-sonnet-5-5'],
-      ['gemini-3.5-flash-lite', 'gemini-3.8-flash'],
+    expect(COMPARISON_COMBOS.map((c) => [c.patient, c.preceptor, c.feedback])).toEqual([
+      ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'],
+      ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-sonnet-5-5'],
+      ['gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-3.8-flash'],
     ]);
     for (const c of COMPARISON_COMBOS) {
       expect(findAiModel(c.patient)).toBeDefined();
       expect(findAiModel(c.preceptor)).toBeDefined();
+      expect(findAiModel(c.feedback)).toBeDefined();
     }
   });
 

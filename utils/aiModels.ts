@@ -5,7 +5,7 @@
 // do admin e pelo servidor (que nunca aceita um id fora daqui).
 
 export type AiProvider = 'anthropic' | 'gemini';
-export type AiRole = 'patient' | 'preceptor';
+export type AiRole = 'patient' | 'preceptor' | 'feedback';
 
 export interface AiModelInfo {
   id: string;
@@ -25,20 +25,25 @@ export const AI_MODELS: readonly AiModelInfo[] = [
   { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', provider: 'gemini', priceIn: 1.5, priceOut: 7.5, priceCacheRead: 0.15 },
 ];
 
+// preceptor = acompanha cada fala e decide se interrompe (muitas chamadas); feedback = o texto
+// final do preceptor (uma chamada, a que mais precisa ser fiel ao que o aluno fez).
 export interface AiModelsConfig {
   patient: string;
   preceptor: string;
+  feedback: string;
 }
 
-// Decisão do usuário (2026-12-15): começar com Haiku nas falas e Opus no preceptor.
-export const DEFAULT_AI_MODELS: AiModelsConfig = { patient: 'claude-haiku-5-5', preceptor: 'claude-opus-5-5' };
+// Decisão do usuário (2026-12-15, após o 2º teste): Haiku no paciente, Sonnet acompanhando o
+// atendimento e Opus no feedback final (o Sonnet errou um fato no feedback; o Opus não).
+export const DEFAULT_AI_MODELS: AiModelsConfig = {
+  patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5',
+};
 
-// As 3 combinações que o usuário pediu para comparar no mesmo caso (o modelo menos robusto
-// sempre no paciente).
+// Combinações comparadas no mesmo caso (o modelo menos robusto sempre no paciente).
 export const COMPARISON_COMBOS: readonly (AiModelsConfig & { label: string })[] = [
-  { label: 'Haiku + Opus', patient: 'claude-haiku-5-5', preceptor: 'claude-opus-5-5' },
-  { label: 'Haiku + Sonnet', patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5' },
-  { label: 'Gemini Flash-Lite + Flash', patient: 'gemini-3.5-flash-lite', preceptor: 'gemini-3.8-flash' },
+  { label: 'Haiku + Sonnet + Opus', patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5' },
+  { label: 'Haiku + Sonnet', patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-sonnet-5-5' },
+  { label: 'Gemini Flash-Lite + Flash', patient: 'gemini-3.5-flash-lite', preceptor: 'gemini-3.8-flash', feedback: 'gemini-3.8-flash' },
 ];
 
 export const USD_TO_BRL = 5.5;
@@ -52,6 +57,7 @@ export const parseAiModelsConfig = (raw: unknown): AiModelsConfig => {
   return {
     patient: findAiModel(data.patient)?.id ?? DEFAULT_AI_MODELS.patient,
     preceptor: findAiModel(data.preceptor)?.id ?? DEFAULT_AI_MODELS.preceptor,
+    feedback: findAiModel(data.feedback)?.id ?? DEFAULT_AI_MODELS.feedback,
   };
 };
 

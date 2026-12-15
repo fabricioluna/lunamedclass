@@ -42,6 +42,7 @@ const overrideModels = (raw: unknown): Partial<AiModelsConfig> => {
   return {
     ...(findAiModel(data.patient) ? { patient: data.patient as string } : {}),
     ...(findAiModel(data.preceptor) ? { preceptor: data.preceptor as string } : {}),
+    ...(findAiModel(data.feedback) ? { feedback: data.feedback as string } : {}),
   };
 };
 
@@ -73,7 +74,7 @@ export default async function handler(req: SimRequest, res: SimResponse) {
   try {
     const saved = await getFirestoreDoc('config/aiModels', gate.idToken).catch(() => null);
     const models: AiModelsConfig = {
-      ...parseAiModelsConfig({ patient: saved?.patient?.stringValue, preceptor: saved?.preceptor?.stringValue }),
+      ...parseAiModelsConfig({ patient: saved?.patient?.stringValue, preceptor: saved?.preceptor?.stringValue, feedback: saved?.feedback?.stringValue }),
       ...overrideModels(req.body?.models),
     };
 
@@ -98,12 +99,12 @@ export default async function handler(req: SimRequest, res: SimResponse) {
       return res.status(200).json({ ...result, text: intervention ?? '', raw: result.text, model: models.preceptor });
     }
     const result = await generate({
-      modelId: models.preceptor,
-      role: 'preceptor',
+      modelId: models.feedback,
+      role: 'feedback',
       system: buildPreceptorSystem(simCase),
       messages: [{ role: 'user', text: transcript }],
     });
-    return res.status(200).json({ ...result, model: models.preceptor });
+    return res.status(200).json({ ...result, model: models.feedback });
   } catch (error) {
     if (error instanceof LlmConfigError) return res.status(500).json({ error: error.message, code: 'ai-config' });
     console.error('Erro no simulado:', error);

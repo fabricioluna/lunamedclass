@@ -29,6 +29,8 @@ describe('ficha do caso', () => {
     expect(system).toContain('sildenafil');
     expect(system).not.toContain('IAMCSST');
     expect(system).not.toContain('94x58');
+    expect(system).toContain('Responda SÓ ao que foi perguntado');
+    expect(system).toContain('agora são 21h');
     expect(findComparisonScript(EMERG_DOR_TORACICA.id)?.filter((l) => l.deviation)).toHaveLength(3);
   });
 
@@ -36,6 +38,7 @@ describe('ficha do caso', () => {
     const system = buildCheckpointSystem(EMERG_DOR_TORACICA);
     expect(system).toContain('IAMCSST');
     expect(system).toContain('INTERVIR:');
+    expect(system).toContain('nunca revele sintomas');
   });
 
   it('o preceptor recebe a verdade clínica e o roteiro numerado', () => {

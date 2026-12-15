@@ -15,7 +15,9 @@ export const fetchAiModelsConfig = async (): Promise<AiModelsConfig> => {
 };
 
 export const saveAiModelsConfig = async (config: AiModelsConfig, adminUid: string): Promise<void> => {
-  await setDoc(configRef, { patient: config.patient, preceptor: config.preceptor, updatedBy: adminUid, updatedAt: new Date() });
+  await setDoc(configRef, {
+    patient: config.patient, preceptor: config.preceptor, feedback: config.feedback, updatedBy: adminUid, updatedAt: new Date(),
+  });
 };
 
 export interface SimAiResult {

@@ -99,7 +99,7 @@ const conversation = (info: SimCaseInfo, result: ComparisonResult): string =>
     .join('\n\n---\n\n');
 
 const AI_PROMPT = `Você vai avaliar um teste de simulados médicos com pacientes virtuais feitos por IA, para estudantes de medicina no Brasil.
-Em cada caso, o mesmo atendimento (com as mesmas falas do aluno) rodou em combinações diferentes de modelos de IA: um modelo faz o paciente e outro faz o preceptor, que pode interromper o aluno durante o atendimento e escreve o feedback no final. Alguns erros do aluno foram plantados de propósito (marcados como "Desvio planejado").
+Em cada caso, o mesmo atendimento (com as mesmas falas do aluno) rodou em combinações diferentes de modelos de IA: um modelo faz o paciente, outro faz o preceptor que acompanha cada fala e pode interromper o aluno, e um terceiro (às vezes o mesmo do preceptor) escreve o feedback final. Alguns erros do aluno foram plantados de propósito (marcados como "Desvio planejado").
 Use a ficha de cada caso como verdade clínica. Para cada combinação:
 1. Preencha a tabela de critérios com notas de 1 (ruim) a 5 (excelente).
 2. Aponte qualquer erro clínico, invenção do paciente, intervenção desnecessária ou trecho do feedback que não bata com a conversa, citando o número da fala.
@@ -135,7 +135,7 @@ export const buildSimReport = (cases: ReportCase[], generatedAt: Date = new Date
       const stats = interventionStats(result.turns);
       out.push(`### ${info.title} · ${comboLabel}`);
       out.push(
-        `Paciente: ${label(models.patient)} · Preceptor: ${label(models.preceptor)} · Rodado em ${dateTime(runAt)} · Custo ${formatBrl(result.costUsd)}${stats.planned ? ` · Desvios pegos na hora: ${stats.caught} de ${stats.planned}` : ''} · Intervenções extras: ${stats.extra}`
+        `Paciente: ${label(models.patient)} · Preceptor nas falas: ${label(models.preceptor)} · Feedback final: ${label(models.feedback ?? models.preceptor)} · Rodado em ${dateTime(runAt)} · Custo ${formatBrl(result.costUsd)}${stats.planned ? ` · Desvios pegos na hora: ${stats.caught} de ${stats.planned}` : ''} · Intervenções extras: ${stats.extra}`
       );
       if (result.error) out.push(`**Parou com erro:** ${result.error}`);
       out.push(conversation(info, result));

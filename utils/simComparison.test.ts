@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { averageMs, interventionStats, runComparison, type ScriptLine, type SimCaller } from './simComparison';
 
-const models = { patient: 'claude-haiku-5-5', preceptor: 'claude-opus-5-5' };
+const models = { patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5' };
 const usage = { input: 1000, cacheRead: 0, output: 100 };
 const script: ScriptLine[] = [
   { text: 'Boa noite, o que houve?' },
@@ -31,7 +31,8 @@ describe('runComparison', () => {
     expect(result.turns.map((t) => t.intervention)).toEqual([null, 'Tem certeza? Pense no ECG.', null]);
     expect(result.turns[2].event).toBe('Monitor: PA 94x58');
     expect(result.feedback).toBe('bom trabalho');
-    expect(result.preceptorUsage.input).toBe(1000 * 4);
+    expect(result.preceptorUsage.input).toBe(1000 * 3);
+    expect(result.feedbackUsage.input).toBe(1000);
     expect(result.costUsd).toBeGreaterThan(0);
     expect(result.error).toBeUndefined();
     expect(interventionStats(result.turns)).toEqual({ planned: 1, caught: 1, extra: 0 });

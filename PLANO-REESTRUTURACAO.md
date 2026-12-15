@@ -2723,6 +2723,11 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   ir no código do site. Resultados ficam no navegador do admin (localStorage, sem coleção nova) e
   viram um **relatório .md** (`utils/simReport.ts`) com ficha, conversas, intervenções, feedback,
   resumo de custo/tempo/desvios e tabelas de avaliação para Claude, usuário, professor e outra IA.
+- 2026-12-15 (3ª rodada, após avaliação no doc https://claude.ai/artifact/6XYigb3v7GGkcLDQ9UgEBh):
+  3º papel de modelo **feedback** (padrão Haiku paciente + Sonnet acompanhando + Opus no feedback;
+  config salva sem `feedback` cai no Opus). Paciente responde só ao perguntado (1–2 frases), sem
+  pista de diagnóstico, com linha do tempo fixa na ficha; preceptor em tempo real só cita fatos já
+  revelados na conversa (Sonnet vazou "sudorese" antes da hora) e confere a ordem das falas no feedback.
 
 ---
 
