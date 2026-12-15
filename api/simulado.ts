@@ -58,9 +58,9 @@ export default async function handler(req: SimRequest, res: SimResponse) {
   const { action } = req.body ?? {};
   const simCase = findSimCase(req.body?.caseId);
   if (action === 'case') {
-    const script = simCase && findComparisonScript(simCase.id);
-    if (!simCase || !script) return res.status(400).json({ error: 'Pedido inválido.' });
-    return res.status(200).json({ case: simCase, script });
+    // Só os casos usados na comparação de modelos têm falas fixas; os demais servem ao atendimento livre.
+    if (!simCase) return res.status(400).json({ error: 'Pedido inválido.' });
+    return res.status(200).json({ case: simCase, script: findComparisonScript(simCase.id) ?? [] });
   }
 
   const isHelp = action === 'help';

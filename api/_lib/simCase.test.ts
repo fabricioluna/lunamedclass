@@ -3,9 +3,27 @@ import {
   EMERG_DOR_TORACICA, UBS_HIPERTENSAO, buildCheckpointSystem, buildPatientSystem, buildPreceptorSystem, findComparisonScript,
   buildHelpSystem, findSimCase, formatTranscript, parseCheckpoint, PATIENT_SILENT, patientView, sanitizeHistory, sanitizeNotes, unknownCaseExams,
 } from './simCase';
-import { COMPARISON_CASES, PATIENT_SILENT as CLIENT_PATIENT_SILENT } from '../../utils/simComparison';
+import { COMPARISON_CASES, PATIENT_SILENT as CLIENT_PATIENT_SILENT, SIM_CASES } from '../../utils/simComparison';
 
 describe('ficha do caso', () => {
+  it('os 9 casos do piloto (3 por porta) existem no servidor, com exames do catálogo', () => {
+    expect(SIM_CASES).toHaveLength(9);
+    for (const door of ['ubs', 'emergencia', 'consultorio']) expect(SIM_CASES.filter((c) => c.door === door)).toHaveLength(3);
+    for (const entry of SIM_CASES) {
+      const c = findSimCase(entry.id);
+      expect(c?.id, entry.id).toBe(entry.id);
+      if (!c) continue;
+      expect(unknownCaseExams(c), c.id).toEqual([]);
+      expect(c.roteiro.length).toBeGreaterThanOrEqual(8);
+      expect(c.clinicalTruth).toContain('Conduta esperada');
+      const patient = buildPatientSystem(c);
+      expect(patient).not.toContain('Diagnóstico');
+      expect(patient).not.toContain('Conduta esperada');
+      expect(patient).not.toContain(c.roteiro[1]);
+      expect(Boolean(findComparisonScript(c.id))).toBe(Boolean(entry.scripted));
+    }
+  });
+
   it('todo caso da comparação existe no servidor, com falas do aluno', () => {
     for (const c of COMPARISON_CASES) {
       expect(findSimCase(c.id)?.id).toBe(c.id);

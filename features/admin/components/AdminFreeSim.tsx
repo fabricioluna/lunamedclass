@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Download, FileText, FlaskConical, LifeBuoy, Loader2, MessageSquare, RotateCcw, Send, Square } from 'lucide-react';
 import { callSimulado, fetchComparisonCase } from '../../../services/aiModelsService';
 import { findAiModel, formatBrl, type AiModelsConfig } from '../../../utils/aiModels';
-import { COMPARISON_CASES, type SimCaseInfo } from '../../../utils/simComparison';
+import { SIM_CASES, SIM_DOOR_LABELS, type SimCaseInfo, type SimDoor } from '../../../utils/simComparison';
 import {
   applyFreeFeedback, applyFreeHelp, applyFreeTurn, freeCostUsd, freeSessionResult, helpCount, helpRequest, isHelpEvent,
   MAX_FREE_HELPS, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
@@ -31,7 +31,7 @@ const FALLBACK_EXAM_DEFAULTS: ExamDefaults = {
 const modelLabel = (id: string) => findAiModel(id)?.label ?? id;
 
 const AdminFreeSim: React.FC<Props> = ({ models }) => {
-  const [caseId, setCaseId] = useState(COMPARISON_CASES[0].id);
+  const [caseId, setCaseId] = useState(SIM_CASES[0].id);
   const [info, setInfo] = useState<SimCaseInfo | null>(null);
   const [session, setSession] = useState<FreeSession>(newFreeSession);
   const [runModels, setRunModels] = useState<AiModelsConfig>(models);
@@ -210,16 +210,22 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 mb-4">
-        {COMPARISON_CASES.map((c) => (
-          <button
-            key={c.id}
-            onClick={() => setCaseId(c.id)}
-            disabled={busy !== ''}
-            className={`px-4 py-2 rounded-xl border-2 text-xs font-black disabled:opacity-60 ${c.id === caseId ? 'border-[#003366] bg-[#003366] text-white' : 'border-gray-200 text-[#003366]'}`}
-          >
-            {c.label}
-          </button>
+      <div className="space-y-2 mb-4">
+        {(Object.keys(SIM_DOOR_LABELS) as SimDoor[]).map((door) => (
+          <div key={door} className="flex flex-wrap items-center gap-2">
+            <span className="w-24 text-[10px] font-black uppercase tracking-widest text-gray-400">{SIM_DOOR_LABELS[door]}</span>
+            {SIM_CASES.filter((c) => c.door === door).map((c) => (
+              <button
+                key={c.id}
+                onClick={() => setCaseId(c.id)}
+                disabled={busy !== ''}
+                title={c.hint}
+                className={`px-4 py-2 rounded-xl border-2 text-xs font-black disabled:opacity-60 ${c.id === caseId ? 'border-[#003366] bg-[#003366] text-white' : 'border-gray-200 text-[#003366]'}`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
         ))}
         <button
           onClick={start}
