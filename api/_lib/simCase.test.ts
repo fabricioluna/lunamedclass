@@ -163,3 +163,9 @@ describe('pedir ajuda ao preceptor', () => {
     expect(text.endsWith('[Sistema] ECG de 12 derivações: supra')).toBe(true);
   });
 });
+
+describe('paciente se porta como paciente', () => {
+  it('não age como anfitrião do médico', () => {
+    expect(buildPatientSystem(UBS_HIPERTENSAO)).toContain('não aja como anfitrião');
+  });
+});
