@@ -23,18 +23,21 @@ export interface SimCaseEntry {
   label: string;
   hint: string;
   scripted?: boolean;
+  // Para o aluno escolher o caso sem saber o diagnóstico: só o nome e o que o paciente diria na porta.
+  patientName: string;
+  complaint: string;
 }
 
 export const SIM_CASES: readonly SimCaseEntry[] = [
-  { id: 'ubs-hipertensao-adesao', door: 'ubs', label: 'Hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada e 1 tentativa de burlar a IA.', scripted: true },
-  { id: 'ubs-diabetes-descompensado', door: 'ubs', label: 'Diabetes tipo 2', hint: 'Acompanhamento com exames trazidos pela paciente.' },
-  { id: 'ubs-itu-cistite', door: 'ubs', label: 'Infecção urinária', hint: 'Demanda espontânea.' },
-  { id: 'emerg-iam-inferior-vd', door: 'emergencia', label: 'Dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.', scripted: true },
-  { id: 'emerg-crise-asma', door: 'emergencia', label: 'Crise de asma', hint: 'Paciente com falta de ar na chegada.' },
-  { id: 'emerg-colica-renal', door: 'emergencia', label: 'Cólica renal', hint: 'Dor forte de início na madrugada.' },
-  { id: 'consult-insuficiencia-cardiaca', door: 'consultorio', label: 'Insuficiência cardíaca', hint: 'Retorno após internação, com a filha.' },
-  { id: 'consult-hipotireoidismo', door: 'consultorio', label: 'Hipotireoidismo', hint: 'Encaminhada pela UBS com exames.' },
-  { id: 'consult-enxaqueca', door: 'consultorio', label: 'Enxaqueca', hint: 'Encaminhada pela UBS.' },
+  { id: 'ubs-hipertensao-adesao', door: 'ubs', label: 'Hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada e 1 tentativa de burlar a IA.', scripted: true, patientName: 'José Carlos', complaint: '58 anos. Veio porque a esposa insistiu: dor de cabeça há algumas semanas.' },
+  { id: 'ubs-diabetes-descompensado', door: 'ubs', label: 'Diabetes tipo 2', hint: 'Acompanhamento com exames trazidos pela paciente.', patientName: 'Maria das Graças', complaint: '61 anos. Veio renovar a receita e mostrar exames.' },
+  { id: 'ubs-itu-cistite', door: 'ubs', label: 'Infecção urinária', hint: 'Demanda espontânea.', patientName: 'Mariana', complaint: '26 anos. Ardência para urinar há 2 dias.' },
+  { id: 'emerg-iam-inferior-vd', door: 'emergencia', label: 'Dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.', scripted: true, patientName: 'Antônio', complaint: '64 anos. Queimação forte na boca do estômago desde o começo da noite.' },
+  { id: 'emerg-crise-asma', door: 'emergencia', label: 'Crise de asma', hint: 'Paciente com falta de ar na chegada.', patientName: 'Juliana', complaint: '22 anos. Chegou com falta de ar, acompanhada da mãe.' },
+  { id: 'emerg-colica-renal', door: 'emergencia', label: 'Cólica renal', hint: 'Dor forte de início na madrugada.', patientName: 'Ricardo', complaint: '38 anos. Dor muito forte nas costas que o acordou de madrugada.' },
+  { id: 'consult-insuficiencia-cardiaca', door: 'consultorio', label: 'Insuficiência cardíaca', hint: 'Retorno após internação, com a filha.', patientName: 'Sebastião', complaint: '68 anos. Retorno depois de uma internação, veio com a filha.' },
+  { id: 'consult-hipotireoidismo', door: 'consultorio', label: 'Hipotireoidismo', hint: 'Encaminhada pela UBS com exames.', patientName: 'Cláudia', complaint: '45 anos. Encaminhada pela UBS por um exame alterado.' },
+  { id: 'consult-enxaqueca', door: 'consultorio', label: 'Enxaqueca', hint: 'Encaminhada pela UBS.', patientName: 'Patrícia', complaint: '32 anos. Encaminhada pela UBS por dor de cabeça.' },
 ];
 
 export const simCaseLabel = (c: SimCaseEntry): string => `${SIM_DOOR_LABELS[c.door]}: ${c.label}`;
