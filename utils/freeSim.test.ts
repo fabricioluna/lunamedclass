@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyFreeFeedback, applyFreeHelp, applyFreeTurn, budgetState, BUDGET_END_NOTE, closeForFeedback, FEEDBACK_RESERVE_BRL, FREE_BUDGET_BRL, freeSessionResult,
-  helpCount, helpRequest, isHelpEvent, newFreeSession, pendingRequest,
+  countHelpNotes, helpCount, helpRequest, isHelpEvent, newFreeSession, pendingRequest,
 } from './freeSim';
 import { USD_TO_BRL } from './aiModels';
 import { PATIENT_SILENT } from './simComparison';
@@ -71,5 +71,27 @@ describe('teto de custo por atendimento', () => {
     expect(closed.notes.map((n) => n.text)).toEqual(['ECG: normal', BUDGET_END_NOTE]);
     expect(closed.notes.every((n) => n.turn === 2 && n.kind === 'event')).toBe(true);
     expect(closeForFeedback(s, false).notes).toHaveLength(1);
+  });
+});
+
+describe('contador de ajudas (erro relatado em 2026-12-16)', () => {
+  const reply = (text: string) => ({ text, usage, ms: 0 });
+  it('não zera depois de uma fala nem ao encerrar com ajuda pendente', () => {
+    let s = applyFreeTurn(newFreeSession(), 'oi', reply('olá'), reply(''));
+    s = applyFreeHelp(s, reply('dica 1'));
+    expect(helpCount(s)).toBe(1);
+    const closed = closeForFeedback(s, false);
+    expect(helpCount(closed)).toBe(1);
+    s = applyFreeTurn(s, 'próxima', reply('ok'), reply(''));
+    expect(helpCount(s)).toBe(1);
+    s = applyFreeHelp(applyFreeHelp(s, reply('dica 2')), reply('dica 3'));
+    expect(helpCount(s)).toBe(3);
+    expect(helpCount(closeForFeedback(s, true))).toBe(3);
+  });
+  it('o servidor conta as ajudas pelas anotações', () => {
+    let s = applyFreeHelp(newFreeSession(), reply('dica'));
+    s = applyFreeTurn(s, 'oi', reply('olá'), reply(''));
+    expect(countHelpNotes(s.notes)).toBe(1);
+    expect(countHelpNotes(helpRequest(applyFreeHelp(s, reply('dica 2'))).notes)).toBe(2);
   });
 });

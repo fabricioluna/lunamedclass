@@ -121,10 +121,10 @@ const PlantaoAttendance: React.FC = () => {
     setBusy('feedback');
     setError('');
     try {
+      // Só troca a sessão quando o feedback chega: se der erro, tudo fica como estava e dá para tentar de novo.
       const closed = closeForFeedback(session, byBudget);
-      setSession(closed);
       const feedback = await callAttendance('feedback', attendanceId, entry.id, closed.history, closed.notes);
-      setSession((prev) => applyFreeFeedback(prev, feedback));
+      setSession(applyFreeFeedback(closed, feedback));
     } catch (e) {
       handleError(e);
     } finally {

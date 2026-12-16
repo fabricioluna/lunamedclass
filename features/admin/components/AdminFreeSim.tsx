@@ -94,10 +94,10 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     setBusy('feedback');
     setError('');
     try {
+      // Só troca a sessão quando o feedback chega: se der erro, tudo fica como estava e dá para tentar de novo.
       const closed = closeForFeedback(session, byBudget);
-      setSession(closed);
       const feedback = await callSimulado('feedback', info.id, closed.history, closed.notes, runModels, 'free');
-      setSession((prev) => applyFreeFeedback(prev, feedback));
+      setSession(applyFreeFeedback(closed, feedback));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
