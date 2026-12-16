@@ -33,7 +33,7 @@ const useClinicalAudio = (hr: number, isMonitorConnected: boolean, isCritical: b
       gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
       osc.connect(gain); gain.connect(ctx.destination);
       osc.start(); osc.stop(ctx.currentTime + duration);
-    } catch (e) {}
+    } catch { /* sem áudio no navegador: segue sem o bipe */ }
   }, [isMuted]);
 
   useEffect(() => {
@@ -417,7 +417,7 @@ const DynamicOsceView: React.FC<DynamicOsceViewProps> = ({ station, onBack, onSa
       if (res?.vitalsUpdate) setVitals(res.vitalsUpdate);
       
       if (res?.text && res.text.trim() !== "..." && res.text.trim() !== "") {
-        let cleanText = res.text.replace(/^(Narrador|Paciente):\s*/i, '').trim();
+        const cleanText = res.text.replace(/^(Narrador|Paciente):\s*/i, '').trim();
         setDynamicNarrative(cleanText);
         setHistory(prev => [...prev, { role: 'narrator', text: cleanText }]);
       } else {

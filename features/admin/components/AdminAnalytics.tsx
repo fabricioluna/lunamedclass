@@ -88,8 +88,8 @@ const AdminAnalytics: React.FC<AdminAnalyticsProps> = ({ analyticsData, discipli
       successRate: (themeStats[name].successCount / themeStats[name].total) * 100
     })).sort((a, b) => b.avg - a.avg);
 
-    let bestTheme = themeDetails.length > 0 ? themeDetails[0] : { name: '-', avg: 0, count: 0, successRate: 0 };
-    let worstTheme = themeDetails.length > 0 ? themeDetails[themeDetails.length - 1] : { name: '-', avg: 0, count: 0, successRate: 0 };
+    const bestTheme = themeDetails.length > 0 ? themeDetails[0] : { name: '-', avg: 0, count: 0, successRate: 0 };
+    const worstTheme = themeDetails.length > 0 ? themeDetails[themeDetails.length - 1] : { name: '-', avg: 0, count: 0, successRate: 0 };
 
     return { 
       total, 

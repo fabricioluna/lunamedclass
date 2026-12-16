@@ -2806,6 +2806,11 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   (20/min). Admin usa a mesma tela sem limite e sem contagem. Testes: `api/_lib/plantao.test.ts`,
   `utils/plantao.test.ts` e 10 casos novos em `scripts/test-firestore-rules.mjs`. **Publicar exige publicar as regras
   (firestore.rules) no console junto.**
+- 2026-12-16 (pedido do usuário): monitor multiparamétrico na Emergência. Botão "Monitorizar o paciente" (ou o exame
+  `monitorizacao` do catálogo) mostra `features/plantao/PatientMonitor.tsx` (DII, pletismografia, respiração, FC, SpO2,
+  PNI com PAM, FR, temperatura, alarmes). Estados por caso em `api/_lib/simMonitor.ts` (chegada, piora, melhora...):
+  o preceptor em tempo real escolhe o estado pela transcrição inteira na mesma chamada (linha `MONITOR: <estado>`), e o
+  servidor só manda os números a quem já monitorizou. Mudança de estado entra na conversa como evento "Monitor:".
 
 ---
 
