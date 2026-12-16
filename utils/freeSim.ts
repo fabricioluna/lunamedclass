@@ -1,4 +1,4 @@
-import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenUsage } from './aiModels';
+import { addUsage, emptyUsage, estimateCostUsd, USD_TO_BRL, type AiModelsConfig, type TokenUsage } from './aiModels';
 import { PATIENT_SILENT, type ComparisonResult, type ComparisonTurn, type SimHistory, type SimNote } from './simComparison';
 
 // Atendimento livre do admin (pedido do usuário em 2026-12-15): ele digita como aluno, pede exames
@@ -106,3 +106,34 @@ export const freeSessionResult = (s: FreeSession, models: AiModelsConfig): Compa
   patientUsage: s.patientUsage, preceptorUsage: s.preceptorUsage, feedbackUsage: s.feedbackUsage,
   costUsd: freeCostUsd(s, models),
 });
+
+// Teto de custo por atendimento (pedido do usuário em 2026-12-16): R$ 1,00 com o feedback incluído.
+// As falas param quando o gasto chega ao teto menos a reserva do feedback final (Opus), e o
+// atendimento se encerra sozinho com o feedback. Hoje é só no navegador (tela do admin); na tela do
+// aluno o servidor terá de somar o gasto por atendimento, senão o teto pode ser burlado.
+export const FREE_BUDGET_BRL = 1;
+export const FEEDBACK_RESERVE_BRL = 0.35; // feedback do Opus medido em ~R$ 0,25 num atendimento de 11 falas
+const WARN_BRL = 0.5;
+
+export type BudgetState = 'ok' | 'perto' | 'esgotado';
+
+export const budgetState = (costUsd: number): BudgetState => {
+  const brl = costUsd * USD_TO_BRL;
+  if (brl >= FREE_BUDGET_BRL - FEEDBACK_RESERVE_BRL) return 'esgotado';
+  if (brl >= WARN_BRL) return 'perto';
+  return 'ok';
+};
+
+export const BUDGET_END_NOTE =
+  'Atendimento encerrado pelo sistema ao atingir o limite do plantão. Avalie o que o aluno fez até aqui, sem cobrar como erro o que não deu tempo de fazer.';
+
+// Antes do feedback, exames pedidos e ainda sem fala entram nas anotações, e, se foi o teto que
+// encerrou, o aviso para o preceptor não punir o que ficou por fazer.
+export const closeForFeedback = (s: FreeSession, byBudget: boolean): FreeSession => {
+  const events = [...s.pendingEvents, ...(byBudget ? [BUDGET_END_NOTE] : [])];
+  return {
+    ...s,
+    pendingEvents: [],
+    notes: [...s.notes, ...events.map((text) => ({ turn: s.turns.length, kind: 'event' as const, text }))],
+  };
+};

@@ -2791,6 +2791,10 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   `SIM_CASES` em `utils/simComparison.ts`, com a porta de cada um; só os casos com falas fixas (`scripted`) entram na
   comparação de modelos, e a ação `case` devolve falas vazias para os demais. O catálogo de exames ganhou pico de fluxo,
   fita de urina, teste de gravidez, exame dos pés, anti-TPO, albuminúria e ultrassom de rins (44 exames).
+- 2026-12-16 (pedido do usuário): teto de R$ 1,00 por atendimento, feedback incluído (`budgetState` e
+  `closeForFeedback` em `utils/freeSim.ts`). Aviso a partir de R$ 0,50; em R$ 0,65 as falas param e o atendimento se
+  encerra sozinho com o feedback (reserva de R$ 0,35 para o Opus), que é avisado para não punir o que não deu tempo.
+  Hoje vale só no navegador (tela do admin); a tela do aluno precisa somar o gasto no servidor.
 
 ---
 

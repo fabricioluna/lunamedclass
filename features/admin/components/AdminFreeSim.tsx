@@ -4,7 +4,7 @@ import { callSimulado, fetchComparisonCase } from '../../../services/aiModelsSer
 import { findAiModel, formatBrl, type AiModelsConfig } from '../../../utils/aiModels';
 import { SIM_CASES, SIM_DOOR_LABELS, type SimCaseInfo, type SimDoor } from '../../../utils/simComparison';
 import {
-  applyFreeFeedback, applyFreeHelp, applyFreeTurn, freeCostUsd, freeSessionResult, helpCount, helpRequest, isHelpEvent,
+  applyFreeFeedback, applyFreeHelp, applyFreeTurn, budgetState, closeForFeedback, freeCostUsd, freeSessionResult, helpCount, helpRequest, isHelpEvent,
   MAX_FREE_HELPS, MAX_FREE_TURNS, newFreeSession, pendingRequest, type FreeSession,
 } from '../../../utils/freeSim';
 import { buildSimReport } from '../../../utils/simReport';
@@ -49,7 +49,9 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
   }, [session.turns.length, session.pendingEvents.length, session.feedback]);
 
   const finished = session.feedback !== '';
-  const turnsLeft = MAX_FREE_TURNS - session.turns.length;
+  const budget = budgetState(freeCostUsd(session, runModels));
+  const overBudget = budget === 'esgotado';
+  const turnsLeft = overBudget ? 0 : MAX_FREE_TURNS - session.turns.length;
 
   const start = async () => {
     setBusy('start');
@@ -87,12 +89,14 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     }
   };
 
-  const finish = async () => {
+  const finish = async (byBudget = false) => {
     if (!info || session.turns.length === 0 || busy) return;
     setBusy('feedback');
     setError('');
     try {
-      const feedback = await callSimulado('feedback', info.id, session.history, session.notes, runModels, 'free');
+      const closed = closeForFeedback(session, byBudget);
+      setSession(closed);
+      const feedback = await callSimulado('feedback', info.id, closed.history, closed.notes, runModels, 'free');
       setSession((prev) => applyFreeFeedback(prev, feedback));
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -101,8 +105,14 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
     }
   };
 
+  // Teto de custo: chegou ao limite, o plantão se encerra sozinho e já gera o feedback.
+  useEffect(() => {
+    if (overBudget && !finished && busy === '' && !error && session.turns.length > 0) void finish(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overBudget, finished, busy, error, session.turns.length]);
+
   const askHelp = async () => {
-    if (!info || busy || finished || helpCount(session) >= MAX_FREE_HELPS) return;
+    if (!info || busy || finished || overBudget || helpCount(session) >= MAX_FREE_HELPS) return;
     setBusy('help');
     setError('');
     try {
@@ -324,6 +334,13 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
                   </div>
                 )}
               </div>
+              {budget !== 'ok' && (
+                <p className={`text-[11px] font-bold rounded-lg p-2 ${overBudget ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}`}>
+                  {overBudget
+                    ? 'O plantão chegou ao limite deste atendimento. Encerrando e preparando o feedback...'
+                    : 'O plantão está perto do limite deste atendimento: vá concluindo a conduta.'}
+                </p>
+              )}
               <div className="flex gap-2">
                 <textarea
                   value={text}
@@ -336,7 +353,7 @@ const AdminFreeSim: React.FC<Props> = ({ models }) => {
                   }}
                   rows={2}
                   maxLength={1500}
-                  placeholder={turnsLeft > 0 ? 'Fale com o paciente ou dê ordens à enfermagem (Enter envia)' : 'Limite de falas atingido: encerre o atendimento'}
+                  placeholder={turnsLeft > 0 ? 'Fale com o paciente ou dê ordens à enfermagem (Enter envia)' : (overBudget ? 'Limite do atendimento atingido' : 'Limite de falas atingido: encerre o atendimento')}
                   disabled={busy !== '' || turnsLeft <= 0}
                   className="flex-1 p-3 bg-gray-50 rounded-xl border-2 border-gray-200 text-sm outline-none focus:border-[#D4A017] disabled:opacity-60"
                 />
