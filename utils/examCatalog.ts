@@ -19,6 +19,7 @@ export const EXAM_CATEGORY_LABELS: Readonly<Record<ExamCategory, string>> = {
 
 export const EXAM_CATALOG: readonly CatalogExam[] = [
   { id: 'sinais-vitais', label: 'Sinais vitais', category: 'beira-leito' },
+  { id: 'monitorizacao', label: 'Monitorização (monitor multiparamétrico)', category: 'beira-leito' },
   { id: 'pa-dois-bracos', label: 'Pressão arterial nos dois braços', category: 'beira-leito' },
   { id: 'glicemia-capilar', label: 'Glicemia capilar', category: 'beira-leito' },
   { id: 'antropometria', label: 'Peso, altura e circunferência abdominal', category: 'beira-leito' },

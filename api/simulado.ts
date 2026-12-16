@@ -9,6 +9,8 @@ import {
 import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/aiModels.js';
 import { findCatalogExam, resolveExamResult } from '../utils/examCatalog.js';
 import { countHelpNotes, MAX_FREE_HELPS } from '../utils/simHelp.js';
+import { formatVitals, MONITOR_EXAM_ID } from '../utils/simMonitor.js';
+import { monitorCheckpointNote, monitorReading, splitMonitorLine } from './_lib/simMonitor.js';
 import {
   attendanceId, checkAttendance, costMicroUsd, examHasImage, isAttendanceIdOf, parseAttendance, parseMonthlyLimit, plantaoRest, usageCount, usagePath,
 } from './_lib/plantao.js';
@@ -46,7 +48,7 @@ interface SimRequest {
   headers: Record<string, string | string[] | undefined>;
   body: {
     action?: unknown; caseId?: unknown; history?: unknown; notes?: unknown; models?: unknown; mode?: unknown;
-    attendanceId?: unknown; examId?: unknown; interpret?: unknown;
+    attendanceId?: unknown; examId?: unknown; interpret?: unknown; monitoring?: unknown;
   };
 }
 
@@ -113,6 +115,13 @@ export default async function handler(req: SimRequest, res: SimResponse) {
     const examId = typeof req.body?.examId === 'string' ? req.body.examId : '';
     const exam = findCatalogExam(examId);
     if (!simCase || !exam) return res.status(400).json({ error: 'Pedido inválido.' });
+    if (examId === MONITOR_EXAM_ID) {
+      // Monitor só existe na Emergência; nos outros cenários a resposta orienta a aferir os sinais vitais.
+      const reading = monitorReading(simCase.id);
+      return res.status(200).json(reading
+        ? { label: exam.label, hasImage: false, result: `Paciente monitorizado: ${formatVitals(reading.vitals)}`, monitor: reading }
+        : { label: exam.label, hasImage: false, result: 'Não há monitor multiparamétrico neste ambiente. Para os números, peça "Sinais vitais".' });
+    }
     const result = resolveExamResult(examId, simCase.exams, simCase.examDefaults) ?? '';
     const hasImage = examHasImage(simCase.id, examId);
     return res.status(200).json({ label: exam.label, hasImage, result: hasImage && req.body?.interpret !== true ? null : result });
@@ -169,12 +178,16 @@ export default async function handler(req: SimRequest, res: SimResponse) {
       const result = await generate({
         modelId: models.preceptor,
         role: 'checkpoint',
-        system: buildCheckpointSystem(simCase, mode),
+        system: buildCheckpointSystem(simCase, mode) + (mode === 'free' ? monitorCheckpointNote(simCase.id) : ''),
         messages: [{ role: 'user', text: transcript }],
       });
       await charge(models.preceptor, result.usage);
-      const intervention = parseCheckpoint(result.text);
-      return res.status(200).json({ ...result, text: intervention ?? '', raw: result.text, model: models.preceptor });
+      const { text: decision, state } = splitMonitorLine(simCase.id, result.text);
+      const intervention = parseCheckpoint(decision);
+      // Os números do monitor só vão para quem já monitorizou o paciente; sem a linha do monitor na
+      // resposta, a tela mantém os números de antes.
+      const monitor = req.body?.monitoring === true && state ? monitorReading(simCase.id, state) : undefined;
+      return res.status(200).json({ ...result, text: intervention ?? '', raw: result.text, model: models.preceptor, ...(monitor ? { monitor } : {}) });
     }
     if (isHelp) {
       const result = await generate({
