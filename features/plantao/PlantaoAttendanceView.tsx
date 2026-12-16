@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useParams } from 'react-router-dom';
-import { ArrowLeft, FileText, FlaskConical, LifeBuoy, Loader2, Play, Send, Square } from 'lucide-react';
+import { Activity, ArrowLeft, FileText, FlaskConical, LifeBuoy, Loader2, Play, Send, Square } from 'lucide-react';
 import VipOnly from '../roteiros/VipOnly';
 import FeedbackView from '../simulators/components/FeedbackView';
+import PatientMonitor from './PatientMonitor';
+import { MONITOR_EXAM_ID, monitorEvent, type MonitorReading } from '../../utils/simMonitor';
 import { PLANTAO_VIP_MESSAGE } from './PlantaoDoorView';
 import QuotaBadge from './QuotaBadge';
 import { usePlantaoQuota } from './usePlantaoQuota';
@@ -47,6 +49,8 @@ const PlantaoAttendance: React.FC = () => {
   const [blocked, setBlocked] = useState(false); // atendimento encerrado/perdido no servidor
   const [budgetHit, setBudgetHit] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  const [monitor, setMonitor] = useState<MonitorReading | null>(null);
+  const [monitorChanged, setMonitorChanged] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
 
   const started = attendanceId !== '';
@@ -55,6 +59,12 @@ const PlantaoAttendance: React.FC = () => {
   const overBudget = budgetHit || budgetState(freeCostUsd(session, models)) === 'esgotado';
   const nearBudget = !overBudget && budgetState(freeCostUsd(session, models)) === 'perto';
   const turnsLeft = overBudget ? 0 : MAX_FREE_TURNS - session.turns.length;
+
+  useEffect(() => {
+    if (!monitorChanged) return;
+    const id = window.setTimeout(() => setMonitorChanged(false), 6000);
+    return () => window.clearTimeout(id);
+  }, [monitorChanged]);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -87,6 +97,7 @@ const PlantaoAttendance: React.FC = () => {
       setSetting(opened.case.setting);
       setModels(saved);
       setSession(newFreeSession());
+      setMonitor(null);
       setStartedAt(new Date().toISOString());
       if (opened.limit !== null) setQuota({ used: opened.used, limit: opened.limit });
     } catch (e) {
@@ -105,9 +116,17 @@ const PlantaoAttendance: React.FC = () => {
       const { history, notes } = pendingRequest(session, studentText);
       const [patient, checkpoint] = await Promise.all([
         callAttendance('patient', attendanceId, entry.id, history, notes),
-        callAttendance('checkpoint', attendanceId, entry.id, history, notes),
+        callAttendance('checkpoint', attendanceId, entry.id, history, notes, monitor !== null),
       ]);
       setSession((prev) => applyFreeTurn(prev, studentText, patient, checkpoint));
+      // O preceptor reavalia o estado do paciente a cada fala: se os números mudaram, o monitor
+      // atualiza e a mudança entra na conversa (paciente, preceptor e feedback ficam sabendo).
+      if (monitor && checkpoint.monitor && checkpoint.monitor.state !== monitor.state) {
+        const next = checkpoint.monitor;
+        setMonitor(next);
+        setMonitorChanged(true);
+        addEvent(monitorEvent(next.vitals, true));
+      }
       setText('');
     } catch (e) {
       handleError(e);
@@ -161,6 +180,7 @@ const PlantaoAttendance: React.FC = () => {
     setError('');
     try {
       const exam = await requestExam(attendanceId, entry.id, examId, interpret);
+      if (exam.monitor) setMonitor(exam.monitor);
       if (interpret) addEvent(interpretationEvent(exam.label, exam.result ?? ''));
       else addEvent(exam.hasImage || exam.result === null ? imageShownEvent(exam.label) : `${exam.label}: ${exam.result}`);
     } catch (e) {
@@ -284,6 +304,8 @@ const PlantaoAttendance: React.FC = () => {
           </div>
         )}
 
+        {started && monitor && <PatientMonitor vitals={monitor.vitals} changed={monitorChanged} />}
+
         {started && (
           <div className="bg-white rounded-2xl border p-4 md:p-6 space-y-4">
             <div className="space-y-2 max-h-[34rem] overflow-y-auto pr-1 text-sm">
@@ -384,6 +406,15 @@ const PlantaoAttendance: React.FC = () => {
             )}
 
             <div className="flex flex-wrap items-center gap-3">
+              {inProgress && door === 'emergencia' && !monitor && (
+                <button
+                  onClick={() => void orderExam(MONITOR_EXAM_ID)}
+                  disabled={busy !== ''}
+                  className="flex items-center gap-2 border-2 border-[#003366] text-[#003366] px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
+                >
+                  {busy === 'exam' ? <Loader2 size={14} className="animate-spin" /> : <Activity size={14} />} Monitorizar o paciente
+                </button>
+              )}
               {inProgress && (
                 <button
                   onClick={() => void askHelp()}

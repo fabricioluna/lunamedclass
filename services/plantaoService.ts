@@ -3,6 +3,7 @@ import { doc, getDoc, setDoc } from 'firebase/firestore';
 import { postSimulado, type SimAiResult } from './aiModelsService';
 import { monthKey, parsePlantaoLimit } from '../utils/plantao';
 import type { SimHistory, SimNote } from '../utils/simComparison';
+import { isValidVitals, type MonitorReading } from '../utils/simMonitor';
 
 // Plantão Virtual do aluno VIP. O servidor (/api/simulado) abre o atendimento, gastando 1 do limite
 // mensal, e confere o teto de custo antes de cada chamada à IA. Aqui só se lê o que o aluno pode ver
@@ -35,21 +36,33 @@ export const callAttendance = async (
   attendanceId: string,
   caseId: string,
   history: SimHistory,
-  notes: SimNote[]
-): Promise<SimAiResult> => {
-  const body = await parseBody<Partial<SimAiResult>>(await postSimulado({ action, attendanceId, caseId, history, notes, mode: 'free' }));
+  notes: SimNote[],
+  monitoring = false
+): Promise<SimAiResult & { monitor?: MonitorReading }> => {
+  const body = await parseBody<Partial<SimAiResult> & { monitor?: unknown }>(
+    await postSimulado({ action, attendanceId, caseId, history, notes, mode: 'free', monitoring })
+  );
   if (typeof body.text !== 'string' || !body.usage) throw new PlantaoError('Resposta inválida da IA. Tente de novo.', '');
-  return { text: body.text, usage: body.usage, ms: body.ms ?? 0, model: body.model ?? '' };
+  return { text: body.text, usage: body.usage, ms: body.ms ?? 0, model: body.model ?? '', monitor: parseMonitor(body.monitor) };
+};
+
+const parseMonitor = (raw: unknown): MonitorReading | undefined => {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const { state, vitals } = raw as Record<string, unknown>;
+  return typeof state === 'string' && isValidVitals(vitals) ? { state, vitals } : undefined;
 };
 
 export interface ExamResult {
   label: string;
   hasImage: boolean;
   result: string | null; // com imagem, só vem quando o aluno pede a interpretação
+  monitor?: MonitorReading; // só na Monitorização, nos casos com monitor
 }
 
-export const requestExam = async (attendanceId: string, caseId: string, examId: string, interpret = false): Promise<ExamResult> =>
-  parseBody<ExamResult>(await postSimulado({ action: 'exam', attendanceId, caseId, examId, interpret }));
+export const requestExam = async (attendanceId: string, caseId: string, examId: string, interpret = false): Promise<ExamResult> => {
+  const body = await parseBody<ExamResult & { monitor?: unknown }>(await postSimulado({ action: 'exam', attendanceId, caseId, examId, interpret }));
+  return { label: body.label, hasImage: body.hasImage, result: body.result, monitor: parseMonitor(body.monitor) };
+};
 
 const configRef = doc(firestoreDB, 'config', 'plantao');
 
