@@ -158,7 +158,7 @@ const OsceAIView: React.FC<OsceAIViewProps> = ({ station, onBack, onSaveResult }
       // O pacote JSON terminou de chegar. Encerramos o visual de streaming e processamos a resposta.
       setIsStreaming(false);
       
-      let cleanResponse = aiData.text.replace(/^(Narrador|Paciente):\s*/i, '').trim();
+      const cleanResponse = aiData.text.replace(/^(Narrador|Paciente):\s*/i, '').trim();
       
       if (aiData.vitalsUpdate) {
         setVitals(aiData.vitalsUpdate);

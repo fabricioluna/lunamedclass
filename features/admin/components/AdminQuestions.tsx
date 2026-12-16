@@ -117,7 +117,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
           }
 
           // Motor Lógico de Identificação da Resposta Correta
-          let answerIdx = -1;
+          let answerIdx: number;
           if (['A', '1'].includes(corretaRaw)) answerIdx = 0;
           else if (['B', '2'].includes(corretaRaw)) answerIdx = 1;
           else if (['C', '3'].includes(corretaRaw)) answerIdx = 2;
