@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { applyFreeFeedback, applyFreeHelp, applyFreeTurn, freeSessionResult, helpCount, helpRequest, isHelpEvent, newFreeSession, pendingRequest } from './freeSim';
+import {
+  applyFreeFeedback, applyFreeHelp, applyFreeTurn, budgetState, BUDGET_END_NOTE, closeForFeedback, FEEDBACK_RESERVE_BRL, FREE_BUDGET_BRL, freeSessionResult,
+  helpCount, helpRequest, isHelpEvent, newFreeSession, pendingRequest,
+} from './freeSim';
+import { USD_TO_BRL } from './aiModels';
 import { PATIENT_SILENT } from './simComparison';
 
 const models = { patient: 'claude-haiku-5-5', preceptor: 'claude-sonnet-5-5', feedback: 'claude-opus-5-5' };
@@ -49,5 +53,23 @@ describe('pedir ajuda ao preceptor', () => {
   it('manda os eventos pendentes no turno seguinte, sem fala nova', () => {
     const s = { ...newFreeSession(), pendingEvents: ['ECG: ok'] };
     expect(helpRequest(s)).toEqual({ history: [], notes: [{ turn: 0, kind: 'event', text: 'ECG: ok' }] });
+  });
+});
+
+describe('teto de custo por atendimento', () => {
+  it('avisa perto do limite e encerra guardando a reserva do feedback', () => {
+    const brl = (v: number) => v / USD_TO_BRL;
+    expect(budgetState(brl(0.3))).toBe('ok');
+    expect(budgetState(brl(0.55))).toBe('perto');
+    expect(budgetState(brl(FREE_BUDGET_BRL - FEEDBACK_RESERVE_BRL))).toBe('esgotado');
+  });
+
+  it('ao encerrar, leva exames pendentes e o aviso do teto para o feedback', () => {
+    const s = { ...newFreeSession(), turns: [{} as never, {} as never], pendingEvents: ['ECG: normal'] };
+    const closed = closeForFeedback(s, true);
+    expect(closed.pendingEvents).toEqual([]);
+    expect(closed.notes.map((n) => n.text)).toEqual(['ECG: normal', BUDGET_END_NOTE]);
+    expect(closed.notes.every((n) => n.turn === 2 && n.kind === 'event')).toBe(true);
+    expect(closeForFeedback(s, false).notes).toHaveLength(1);
   });
 });
