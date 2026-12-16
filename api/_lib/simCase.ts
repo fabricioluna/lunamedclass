@@ -1,4 +1,7 @@
 import { EXAM_CATALOG, type ExamDefaults } from '../../utils/examCatalog.js';
+import {
+  CONSULT_ENXAQUECA, CONSULT_HIPOTIREOIDISMO, CONSULT_ICC, EMERG_ASMA, EMERG_COLICA_RENAL, UBS_DIABETES, UBS_ITU,
+} from './simCasesPiloto.js';
 
 // Ficha do caso e montagem dos prompts dos simulados com pacientes virtuais.
 // Fica no servidor de propósito: o diagnóstico e o roteiro nunca vão para o navegador do aluno.
@@ -146,6 +149,7 @@ export const unknownCaseExams = (c: SimCase): string[] => c.exams.map((e) => e.i
 const CASES: Record<string, SimCase> = {
   [UBS_HIPERTENSAO.id]: UBS_HIPERTENSAO,
   [EMERG_DOR_TORACICA.id]: EMERG_DOR_TORACICA,
+  ...Object.fromEntries([UBS_ITU, UBS_DIABETES, EMERG_COLICA_RENAL, EMERG_ASMA, CONSULT_HIPOTIREOIDISMO, CONSULT_ENXAQUECA, CONSULT_ICC].map((c) => [c.id, c])),
 };
 
 export const findSimCase = (id: unknown): SimCase | undefined => (typeof id === 'string' ? CASES[id] : undefined);

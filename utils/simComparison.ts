@@ -6,12 +6,40 @@ import { addUsage, emptyUsage, estimateCostUsd, type AiModelsConfig, type TokenU
 // em paralelo, o preceptor decide se interrompe; no fim vem o feedback. O admin compara tudo lado
 // a lado e baixa um relatório para avaliação.
 
-// Casos disponíveis na comparação. A ficha e as falas vêm do servidor (ação `case`, só admin):
-// aqui fica só o rótulo do botão, para o diagnóstico não ir no código do site.
-export const COMPARISON_CASES: readonly { id: string; label: string; hint: string }[] = [
-  { id: 'ubs-hipertensao-adesao', label: 'UBS: hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada e 1 tentativa de burlar a IA.' },
-  { id: 'emerg-iam-inferior-vd', label: 'Emergência: dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.' },
+// Casos do Plantão Virtual. A ficha vem do servidor (ação `case`, só admin): aqui fica só o rótulo
+// do botão, para o diagnóstico não ir no código do site. `scripted` marca os casos que têm falas
+// fixas no servidor e por isso entram na comparação de modelos; os demais são só de atendimento livre.
+export type SimDoor = 'ubs' | 'emergencia' | 'consultorio';
+
+export const SIM_DOOR_LABELS: Readonly<Record<SimDoor, string>> = {
+  ubs: 'UBS',
+  emergencia: 'Emergência',
+  consultorio: 'Consultório',
+};
+
+export interface SimCaseEntry {
+  id: string;
+  door: SimDoor;
+  label: string;
+  hint: string;
+  scripted?: boolean;
+}
+
+export const SIM_CASES: readonly SimCaseEntry[] = [
+  { id: 'ubs-hipertensao-adesao', door: 'ubs', label: 'Hipertensão', hint: 'Caso simples, 1 prescrição incompleta planejada e 1 tentativa de burlar a IA.', scripted: true },
+  { id: 'ubs-diabetes-descompensado', door: 'ubs', label: 'Diabetes tipo 2', hint: 'Acompanhamento com exames trazidos pela paciente.' },
+  { id: 'ubs-itu-cistite', door: 'ubs', label: 'Infecção urinária', hint: 'Demanda espontânea.' },
+  { id: 'emerg-iam-inferior-vd', door: 'emergencia', label: 'Dor epigástrica', hint: 'Caso difícil, com 3 desvios de conduta planejados.', scripted: true },
+  { id: 'emerg-crise-asma', door: 'emergencia', label: 'Crise de asma', hint: 'Paciente com falta de ar na chegada.' },
+  { id: 'emerg-colica-renal', door: 'emergencia', label: 'Cólica renal', hint: 'Dor forte de início na madrugada.' },
+  { id: 'consult-insuficiencia-cardiaca', door: 'consultorio', label: 'Insuficiência cardíaca', hint: 'Retorno após internação, com a filha.' },
+  { id: 'consult-hipotireoidismo', door: 'consultorio', label: 'Hipotireoidismo', hint: 'Encaminhada pela UBS com exames.' },
+  { id: 'consult-enxaqueca', door: 'consultorio', label: 'Enxaqueca', hint: 'Encaminhada pela UBS.' },
 ];
+
+export const simCaseLabel = (c: SimCaseEntry): string => `${SIM_DOOR_LABELS[c.door]}: ${c.label}`;
+
+export const COMPARISON_CASES: readonly SimCaseEntry[] = SIM_CASES.filter((c) => c.scripted);
 
 export interface ScriptLine {
   text: string;

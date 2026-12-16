@@ -9,7 +9,7 @@ import {
   AI_MODELS, COMPARISON_COMBOS, DEFAULT_AI_MODELS, findAiModel, formatBrl, type AiModelsConfig,
 } from '../../../utils/aiModels';
 import {
-  averageMs, COMPARISON_CASES, interventionStats, runComparison, type ComparisonResult,
+  averageMs, COMPARISON_CASES, simCaseLabel, interventionStats, runComparison, type ComparisonResult,
 } from '../../../utils/simComparison';
 import { buildSimReport } from '../../../utils/simReport';
 import AdminFreeSim from './AdminFreeSim';
@@ -185,7 +185,7 @@ const AdminAiModels: React.FC = () => {
               disabled={running}
               className={`text-left px-4 py-2 rounded-xl border-2 text-xs disabled:opacity-60 ${c.id === caseId ? 'border-[#003366] bg-[#003366] text-white' : 'border-gray-200 text-[#003366]'}`}
             >
-              <span className="block font-black">{c.label}</span>
+              <span className="block font-black">{simCaseLabel(c)}</span>
               <span className="block text-[10px] opacity-80">{c.hint}</span>
             </button>
           ))}
@@ -197,7 +197,7 @@ const AdminAiModels: React.FC = () => {
             className="flex items-center gap-2 bg-[#D4A017] text-white px-5 py-3 rounded-xl font-black text-[10px] uppercase tracking-widest disabled:opacity-40"
           >
             {running ? <Loader2 size={14} className="animate-spin" /> : <Play size={14} />}
-            {running ? 'Rodando...' : `Rodar ${currentCase.label}`}
+            {running ? 'Rodando...' : `Rodar ${simCaseLabel(currentCase)}`}
           </button>
           <button
             onClick={handleReport}

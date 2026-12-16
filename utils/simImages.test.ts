@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { COMPARISON_CASES } from './simComparison';
+import { SIM_CASES } from './simComparison';
 import { EXAM_CATALOG } from './examCatalog';
 import { examImageForEvent, interpretationEvent, interpretationKey, isInterpretationEvent, SIM_CASE_IMAGES, simMood } from './simImages';
 
 describe('SIM_CASE_IMAGES', () => {
-  it('tem imagens para todos os casos do teste', () => {
-    for (const c of COMPARISON_CASES) expect(SIM_CASE_IMAGES[c.id]).toBeDefined();
+  it('tem imagens para todos os casos do Plantão Virtual', () => {
+    for (const c of SIM_CASES) expect(SIM_CASE_IMAGES[c.id], c.id).toBeDefined();
   });
 
   it('aponta só para arquivos que existem em public/', () => {

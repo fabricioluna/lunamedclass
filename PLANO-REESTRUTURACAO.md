@@ -2785,6 +2785,12 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   coloridos (`features/simulators/components/FeedbackView.tsx`, que já serve para a futura tela do aluno), e há o
   botão "Feedback em PDF" (`downloadFeedbackPdf`). O parser em `utils/feedbackSections.ts` tolera títulos fora do
   formato e junta o que não reconhece numa seção geral.
+- 2026-12-15 (pedido do usuário: 3 casos por porta, temas comuns e recorrentes, sem níveis de dificuldade): as 7 fichas
+  que faltavam estão em `api/_lib/simCasesPiloto.ts` (UBS: ITU e diabetes; Emergência: cólica renal e asma;
+  Consultório: hipotireoidismo, enxaqueca e insuficiência cardíaca), como rascunho. A lista de casos do site é
+  `SIM_CASES` em `utils/simComparison.ts`, com a porta de cada um; só os casos com falas fixas (`scripted`) entram na
+  comparação de modelos, e a ação `case` devolve falas vazias para os demais. O catálogo de exames ganhou pico de fluxo,
+  fita de urina, teste de gravidez, exame dos pés, anti-TPO, albuminúria e ultrassom de rins (44 exames).
 
 ---
 

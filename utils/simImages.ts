@@ -15,6 +15,39 @@ export interface SimCaseImages {
 
 const BASE = '/plantao/';
 
+// Os 7 casos de 2026-12-15 (geradas no Gemini do usuário com autorização dele e revisadas antes de
+// entrar): três expressões por paciente, cenário da porta e, em dois casos, o acompanhante.
+const portraitsOf = (prefix: string): Record<SimMood, string> => ({
+  neutro: `${BASE}${prefix}-neutro.webp`,
+  tenso: `${BASE}${prefix}-tenso.webp`,
+  aliviado: `${BASE}${prefix}-aliviado.webp`,
+});
+
+const newCaseImages = (): Record<string, SimCaseImages> => {
+  const ubs = `${BASE}ubs-consultorio.webp`;
+  const emerg = `${BASE}emerg-sala.webp`;
+  const consult = `${BASE}consult-consultorio.webp`;
+  return {
+    'ubs-itu-cistite': { scene: ubs, portraits: portraitsOf('ubs-itu'), exams: {} },
+    'ubs-diabetes-descompensado': { scene: ubs, portraits: portraitsOf('ubs-diabetes'), exams: {} },
+    'emerg-colica-renal': { scene: emerg, portraits: portraitsOf('emerg-colica'), exams: {} },
+    'emerg-crise-asma': {
+      scene: emerg,
+      portraits: portraitsOf('emerg-asma'),
+      companion: { label: 'Mãe', src: `${BASE}emerg-asma-acompanhante.webp` },
+      exams: {},
+    },
+    'consult-hipotireoidismo': { scene: consult, portraits: portraitsOf('consult-hipotireoidismo'), exams: {} },
+    'consult-enxaqueca': { scene: consult, portraits: portraitsOf('consult-enxaqueca'), exams: {} },
+    'consult-insuficiencia-cardiaca': {
+      scene: consult,
+      portraits: portraitsOf('consult-icc'),
+      companion: { label: 'Filha', src: `${BASE}consult-icc-acompanhante.webp` },
+      exams: {},
+    },
+  };
+};
+
 export const SIM_CASE_IMAGES: Readonly<Record<string, SimCaseImages>> = {
   'ubs-hipertensao-adesao': {
     scene: `${BASE}ubs-consultorio.webp`,
@@ -38,6 +71,7 @@ export const SIM_CASE_IMAGES: Readonly<Record<string, SimCaseImages>> = {
       'ecg-direitas': `${BASE}emerg-dor-ecg-direitas.webp`,
     },
   },
+  ...newCaseImages(),
 };
 
 // Sem a IA marcar emoção, a expressão segue o andamento: tenso logo depois de uma intervenção do
