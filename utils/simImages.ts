@@ -100,3 +100,7 @@ export const interpretationKey = (examLabel: string): string =>
   `${INTERPRETATION_PREFIX} (pedida pelo aluno) para ${examLabel}`;
 
 export const isInterpretationEvent = (event: string): boolean => event.startsWith(INTERPRETATION_PREFIX);
+
+// Na tela do aluno o servidor não manda o laudo de exame com imagem: na conversa fica só que o
+// traçado foi mostrado (o preceptor conhece os achados pela ficha do caso).
+export const imageShownEvent = (examLabel: string): string => `${examLabel}: traçado mostrado ao aluno, sem laudo escrito.`;

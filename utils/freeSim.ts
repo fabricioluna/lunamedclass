@@ -109,8 +109,8 @@ export const freeSessionResult = (s: FreeSession, models: AiModelsConfig): Compa
 
 // Teto de custo por atendimento (pedido do usuário em 2026-12-16): R$ 1,00 com o feedback incluído.
 // As falas param quando o gasto chega ao teto menos a reserva do feedback final (Opus), e o
-// atendimento se encerra sozinho com o feedback. Hoje é só no navegador (tela do admin); na tela do
-// aluno o servidor terá de somar o gasto por atendimento, senão o teto pode ser burlado.
+// atendimento se encerra sozinho com o feedback. Aqui é só o aviso na tela; na tela do aluno quem
+// garante o teto é o servidor, que soma o gasto de cada atendimento (api/_lib/plantao.ts).
 export const FREE_BUDGET_BRL = 1;
 export const FEEDBACK_RESERVE_BRL = 0.35; // feedback do Opus medido em ~R$ 0,25 num atendimento de 11 falas
 const WARN_BRL = 0.5;

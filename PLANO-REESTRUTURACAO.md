@@ -2795,6 +2795,17 @@ casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver
   `closeForFeedback` em `utils/freeSim.ts`). Aviso a partir de R$ 0,50; em R$ 0,65 as falas param e o atendimento se
   encerra sozinho com o feedback (reserva de R$ 0,35 para o Opus), que é avisado para não punir o que não deu tempo.
   Hoje vale só no navegador (tela do admin); a tela do aluno precisa somar o gasto no servidor.
+- 2026-12-16 (pedido do usuário): tela do aluno VIP do Plantão Virtual. `/simulators` abre `/plantao/:door` (os 3
+  pacientes da porta, com nome e queixa, sem diagnóstico) e `/plantao/:door/:caseId` (atendimento). A ficha nunca vai
+  ao navegador do aluno: a ação `start` de `/api/simulado` abre o atendimento e devolve só cenário e nome; `exam`
+  devolve um resultado por vez (exame com imagem só traz o laudo se o aluno pedir interpretação). Limite mensal por
+  VIP em `config/plantao.monthlyLimit` (padrão 10, campo no admin em Modelos de IA), garantido pela Security Rule:
+  `plantaoAttendances/{uid}_{mês}_{n}` só nasce na mesma escrita que soma 1 em `plantaoUsage/{uid}_{mês}` (`getAfter`).
+  O servidor soma o custo de cada chamada no atendimento (com o token do aluno, custo só sobe) e recusa chamar a IA
+  acima de R$ 0,65 (falas) / R$ 1,00 (feedback); o feedback fecha o atendimento. Aluno tem rate limit próprio
+  (20/min). Admin usa a mesma tela sem limite e sem contagem. Testes: `api/_lib/plantao.test.ts`,
+  `utils/plantao.test.ts` e 10 casos novos em `scripts/test-firestore-rules.mjs`. **Publicar exige publicar as regras
+  (firestore.rules) no console junto.**
 
 ---
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Activity, Gamepad2, Microscope, Pill, ClipboardList, FileSearch, Home, Scissors, Siren, Stethoscope } from 'lucide-react';
+import type { SimDoor } from '../../utils/simComparison';
 
 export interface SimulatorTypeConfig {
   slug: string;
@@ -88,14 +89,15 @@ export const AVAILABLE_SIMULATOR_TYPES: SimulatorTypeConfig[] = [
 ];
 
 // Hospital virtual com pacientes de IA, exclusivo VIP (decisão do usuário em 2026-12-15): só estes
-// cenários existem; outros, como Cirurgia, abrem no futuro. Enquanto a tela do aluno não existe,
-// os três em teste aparecem sem link. Substituem os antigos planos "Em breve" (Prescrição,
+// cenários existem; outros, como Cirurgia, abrem no futuro. Os três em teste abrem /plantao/:door
+// (tela do aluno VIP, 2026-12-16). Substituem os antigos planos "Em breve" (Prescrição,
 // Interpretação de Exames, Propedêutica, Evolução) e os motores RPG IA / Paciente Virtual.
 export interface VirtualPatientScenario {
   title: string;
   description: string;
   icon: React.ReactNode;
   status: 'em-teste' | 'em-breve';
+  door?: SimDoor; // porta do Plantão Virtual; sem porta, o card não abre
   image?: string; // cenário ilustrado (public/plantao/), aprovado pelo usuário em 2026-12-15
 }
 
@@ -105,6 +107,7 @@ export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
     description: 'Consultas na atenção básica: anamnese, exame, prescrição completa e orientação do paciente.',
     icon: <Home className="w-8 h-8 text-[#D4A017]" />,
     status: 'em-teste',
+    door: 'ubs',
     image: '/plantao/ubs-consultorio.webp',
   },
   {
@@ -112,6 +115,7 @@ export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
     description: 'Pronto-socorro: reconhecer o grave, pedir os exames certos e agir no tempo certo.',
     icon: <Siren className="w-8 h-8 text-[#D4A017]" />,
     status: 'em-teste',
+    door: 'emergencia',
     image: '/plantao/emerg-sala.webp',
   },
   {
@@ -119,6 +123,7 @@ export const VIRTUAL_PATIENT_SCENARIOS: VirtualPatientScenario[] = [
     description: 'Ambulatório de especialidades: seguimento de doenças crônicas e ajuste de tratamento.',
     icon: <Stethoscope className="w-8 h-8 text-[#D4A017]" />,
     status: 'em-teste',
+    door: 'consultorio',
     image: '/plantao/consult-consultorio.webp',
   },
   {

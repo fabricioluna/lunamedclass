@@ -13,6 +13,7 @@ describe('ficha do caso', () => {
       const c = findSimCase(entry.id);
       expect(c?.id, entry.id).toBe(entry.id);
       if (!c) continue;
+      expect(entry.patientName, entry.id).toBe(c.patientName);
       expect(unknownCaseExams(c), c.id).toEqual([]);
       expect(c.roteiro.length).toBeGreaterThanOrEqual(8);
       expect(c.clinicalTruth).toContain('Conduta esperada');

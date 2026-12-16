@@ -750,6 +750,68 @@ await check('Cache de dicas: aluno comum NÃO lê nem cria; admin apaga', async 
   await assertSucceeds(deleteDoc(doc(asAdmin, 'roteiroDicasCache', 'k1')));
 });
 
+// === PLANTÃO VIRTUAL DO ALUNO: limite mensal e custo por atendimento ===
+const plantaoUsageRef = (db, uid, month = monthNow()) => doc(db, 'plantaoUsage', `${uid}_${month}`);
+const attRef = (db, uid, n, month = monthNow()) => doc(db, 'plantaoAttendances', `${uid}_${month}_${n}`);
+const att = (uid, n, extra = {}) => ({ uid, caseId: 'ubs-has-sem-adesao', month: monthNow(), n, costMicroUsd: 0, status: 'open', ...extra });
+const startAtt = (db, uid, n, opts = {}) => {
+  const b = writeBatch(db);
+  if (opts.usage !== false) {
+    if (n === 1) b.set(plantaoUsageRef(db, uid), { count: 1 });
+    else b.update(plantaoUsageRef(db, uid), { count: increment(1) });
+  }
+  b.set(attRef(db, uid, opts.idN ?? n), att(uid, n, opts.extra));
+  return b.commit();
+};
+await check('Plantão: VIP abre o 1º atendimento do mês (gasta 1 da cota)', async () => {
+  await assertSucceeds(startAtt(asStudentF, STUDENT_F, 1));
+  await assertSucceeds(getDoc(attRef(asStudentF, STUDENT_F, 1)));
+});
+await check('Plantão: NÃO abre atendimento sem gastar a cota', async () => {
+  await assertFails(startAtt(asStudentF, STUDENT_F, 2, { usage: false }));
+});
+await check('Plantão: NÃO abre com número trocado, custo inicial ou em nome de outro', async () => {
+  await assertFails(startAtt(asStudentF, STUDENT_F, 3));
+  await assertFails(startAtt(asStudentF, STUDENT_F, 2, { idN: 5 }));
+  await assertFails(startAtt(asStudentF, STUDENT_F, 2, { extra: { costMicroUsd: 5 } }));
+  await assertFails(startAtt(asStudentF, STUDENT_F, 2, { extra: { uid: STUDENT_G } }));
+});
+await check('Plantão: aluno sem VIP NÃO abre atendimento', async () => {
+  await assertFails(startAtt(asStudentC, STUDENT_C, 1));
+});
+await check('Plantão: custo só sobe; atendimento fechado não muda mais', async () => {
+  await assertSucceeds(updateDoc(attRef(asStudentF, STUDENT_F, 1), { costMicroUsd: 1000 }));
+  await assertFails(updateDoc(attRef(asStudentF, STUDENT_F, 1), { costMicroUsd: 10 }));
+  await assertFails(updateDoc(attRef(asStudentF, STUDENT_F, 1), { caseId: 'outro' }));
+  await assertSucceeds(updateDoc(attRef(asStudentF, STUDENT_F, 1), { costMicroUsd: increment(500), status: 'done' }));
+  await assertFails(updateDoc(attRef(asStudentF, STUDENT_F, 1), { status: 'open' }));
+});
+await check('Plantão: colega NÃO lê nem mexe no atendimento/cota de outro', async () => {
+  await assertFails(getDoc(attRef(asStudentG, STUDENT_F, 1)));
+  await assertFails(getDoc(plantaoUsageRef(asStudentG, STUDENT_F)));
+  await assertFails(updateDoc(attRef(asStudentG, STUDENT_F, 1), { costMicroUsd: 99999 }));
+});
+await check('Plantão: cota NÃO volta nem é apagada pelo aluno', async () => {
+  await assertFails(updateDoc(plantaoUsageRef(asStudentF, STUDENT_F), { count: 0 }));
+  await assertFails(deleteDoc(plantaoUsageRef(asStudentF, STUDENT_F)));
+});
+await check('Plantão: para no limite padrão (10)', async () => {
+  await testEnv.withSecurityRulesDisabled((ctx) => setDoc(plantaoUsageRef(ctx.firestore(), STUDENT_H), { count: 10 }));
+  await assertFails(startAtt(asStudentH, STUDENT_H, 11));
+});
+await check('Plantão: limite muda pelo admin (config/plantao), aluno não muda', async () => {
+  await assertFails(setDoc(doc(asStudentH, 'config', 'plantao'), { monthlyLimit: 99 }));
+  await assertSucceeds(setDoc(doc(asAdmin, 'config', 'plantao'), { monthlyLimit: 12 }));
+  await assertSucceeds(startAtt(asStudentH, STUDENT_H, 11));
+  await assertSucceeds(setDoc(doc(asAdmin, 'config', 'plantao'), { monthlyLimit: 2 }));
+  await assertFails(startAtt(asStudentG, STUDENT_G, 1, {}).then(() => startAtt(asStudentG, STUDENT_G, 2)).then(() => startAtt(asStudentG, STUDENT_G, 3)));
+  await assertSucceeds(getDoc(attRef(asStudentG, STUDENT_G, 2)));
+});
+await check('Plantão: admin zera a cota', async () => {
+  await assertSucceeds(deleteDoc(plantaoUsageRef(asAdmin, STUDENT_H)));
+  await assertSucceeds(getDoc(attRef(asAdmin, STUDENT_F, 1)));
+});
+
 await testEnv.cleanup();
 
 console.log(`\n${failures === 0 ? '✅ Todos os testes passaram' : `❌ ${failures} teste(s) falharam`}`);

@@ -370,6 +370,58 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // === PLANTÃO VIRTUAL (pedido do usuário em 2026-12-16) ===
+    // Limite mensal de atendimentos por VIP: plantaoUsage/{uid}_{AAAA-MM}, que só sobe de 1 em 1
+    // até config/plantao.monthlyLimit (padrão 10, o admin muda). Cada atendimento é um documento
+    // plantaoAttendances/{uid}_{AAAA-MM}_{n}, criado NA MESMA escrita que soma 1 no uso do mês (o
+    // getAfter garante isso): não há atendimento sem gastar a cota. O servidor (/api/simulado) soma
+    // ali o custo de cada chamada à IA, com o token do próprio aluno, e recusa chamar a IA quando o
+    // custo passa do teto por atendimento. O aluno pode gastar a própria cota e aumentar o próprio
+    // custo, nunca diminuir. Admin não usa estes documentos (o servidor não conta o admin).
+    function plantaoLimit() {
+      let cfg = /databases/$(database)/documents/config/plantao;
+      return exists(cfg) ? get(cfg).data.get('monthlyLimit', 10) : 10;
+    }
+
+    function plantaoUsagePath() {
+      return /databases/$(database)/documents/plantaoUsage/$(request.auth.uid + '_' + currentMonth());
+    }
+
+    match /plantaoUsage/{usageId} {
+      allow read: if isAdmin() || (isSignedIn() && usageId.matches(request.auth.uid + '_[0-9]{4}-[0-9]{2}'));
+      allow create: if isSignedIn() && usageId == request.auth.uid + '_' + currentMonth()
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count == 1
+        && plantaoLimit() >= 1;
+      allow update: if isSignedIn() && usageId == request.auth.uid + '_' + currentMonth()
+        && request.resource.data.keys().hasOnly(['count'])
+        && request.resource.data.count == resource.data.count + 1
+        && request.resource.data.count <= plantaoLimit();
+      allow delete: if isAdmin();
+    }
+
+    match /plantaoAttendances/{attendanceId} {
+      allow read: if isAdmin() || (isSignedIn() && resource.data.uid == request.auth.uid);
+      allow create: if isSignedIn() && isVipActive()
+        && request.resource.data.keys().hasOnly(['uid', 'caseId', 'month', 'n', 'costMicroUsd', 'status'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.month == currentMonth()
+        && request.resource.data.caseId is string && request.resource.data.caseId.size() <= 64
+        && request.resource.data.n is int
+        && request.resource.data.costMicroUsd == 0
+        && request.resource.data.status == 'open'
+        && attendanceId == request.auth.uid + '_' + currentMonth() + '_' + string(request.resource.data.n)
+        && getAfter(plantaoUsagePath()).data.count == request.resource.data.n
+        && (exists(plantaoUsagePath()) ? get(plantaoUsagePath()).data.count : 0) + 1 == request.resource.data.n;
+      allow update: if isSignedIn() && resource.data.uid == request.auth.uid
+        && resource.data.status == 'open'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['costMicroUsd', 'status'])
+        && request.resource.data.costMicroUsd is int
+        && request.resource.data.costMicroUsd >= resource.data.costMicroUsd
+        && request.resource.data.status in ['open', 'done'];
+      allow delete: if isAdmin();
+    }
+
     // Cache compartilhado das dicas geradas por IA, por (estrutura + tipos das dicas): o segundo
     // aluno que pede "Fêmur | Localização, Relações, Função" não gasta IA. Só cria (nunca
     // reescreve); quem criou fica registrado; admin apaga entrada ruim.

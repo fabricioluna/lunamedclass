@@ -27,7 +27,7 @@ export interface SimAiResult {
   model: string;
 }
 
-const postSimulado = async (payload: Record<string, unknown>): Promise<Response> => {
+export const postSimulado = async (payload: Record<string, unknown>): Promise<Response> => {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 120_000);
   try {
