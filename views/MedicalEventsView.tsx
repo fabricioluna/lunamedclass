@@ -2,12 +2,12 @@ import React, { useState } from 'react';
 import { Calendar, MapPin, GraduationCap, Clock, ExternalLink, Search } from 'lucide-react';
 import { MedicalEvent } from '../types'; 
 // IMPORTANDO DA NOSSA FONTE DE VERDADE CORRETA
-import { MEDICAL_EVENTS_2026 } from '../data/medicalEvents';
+import { MEDICAL_EVENTS_2027 } from '../data/medicalEvents';
 
 const MedicalEventsView: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState('');
 
-  const filteredEvents = MEDICAL_EVENTS_2026.filter((event: MedicalEvent) => 
+  const filteredEvents = MEDICAL_EVENTS_2027.filter((event: MedicalEvent) => 
     event.congress.toLowerCase().includes(searchTerm.toLowerCase()) || 
     event.specialty.toLowerCase().includes(searchTerm.toLowerCase()) ||
     event.location.toLowerCase().includes(searchTerm.toLowerCase())
@@ -23,7 +23,7 @@ const MedicalEventsView: React.FC = () => {
             Calendário Científico
           </h2>
           <h1 className="text-3xl md:text-4xl font-black text-[#003366] tracking-tighter uppercase">
-            Congressos Nacionais 2026
+            Congressos Nacionais 2027
           </h1>
           <p className="text-gray-500 mt-2 max-w-2xl text-sm leading-relaxed">
             Acompanhe os principais eventos da medicina brasileira. Monitore os prazos de submissão de resumos e amplie seu networking acadêmico.
@@ -43,7 +43,7 @@ const MedicalEventsView: React.FC = () => {
         />
       </div>
 
-      {/* LISTA VERTICAL DE CONGRESSOS (15 Eventos) */}
+      {/* LISTA VERTICAL DE CONGRESSOS */}
       {filteredEvents.length === 0 ? (
         <div className="text-center py-12 bg-white rounded-2xl border border-dashed border-gray-300">
           <Calendar className="mx-auto text-gray-300 mb-3" size={48} />
