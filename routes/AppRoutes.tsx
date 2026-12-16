@@ -37,6 +37,8 @@ const SurveyView = lazy(() => import('../views/SurveyView'));
 const SurveyReportView = lazy(() => import('../views/SurveyReportView'));
 const MedicalEventsView = lazy(() => import('../views/MedicalEventsView'));
 const StudentDashboardView = lazy(() => import('../views/StudentDashboardView'));
+const PlantaoDoorView = lazy(() => import('../features/plantao/PlantaoDoorView'));
+const PlantaoAttendanceView = lazy(() => import('../features/plantao/PlantaoAttendanceView'));
 
 import { Question, OsceStation, LabSimulation, SimulationInfo, AcademicUnit } from '../types';
 import { PERIODS } from '../data/periods';
@@ -680,6 +682,8 @@ const AppRoutes: React.FC = () => {
             <Route path="/simulators/teorico/:areaId" element={<ProtectedRoute><AreaSetupFlow /></ProtectedRoute>} />
             <Route path="/simulators/teorico/:areaId/executar" element={<ProtectedRoute><AreaExecFlow /></ProtectedRoute>} />
             <Route path="/simulators/:typeSlug" element={<TypeDisciplineListFlow />} />
+            <Route path="/plantao/:door" element={<ProtectedRoute><PlantaoDoorView /></ProtectedRoute>} />
+            <Route path="/plantao/:door/:caseId" element={<ProtectedRoute><PlantaoAttendanceView /></ProtectedRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

@@ -17,6 +17,7 @@
     "format:check": "prettier --check ."
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.21.0",
     "@google/generative-ai": "^0.24.1",
     "@sentry/react": "^10.69.0",
     "firebase": "^12.10.0",

@@ -2696,6 +2696,119 @@ Simulado Estático e RPG Guiado.**
 
 ---
 
+## 🏥 Simulados com pacientes virtuais (VIP) — planejamento e modelos de IA (2026-12-15)
+
+Plano completo (Claude Doc): https://claude.ai/artifact/N7tq7adfad3EHyAcUr9DoU — UBS, Emergência e
+Consultório (+ Cirurgia depois), roteiro por caso, preceptor virtual, feedback sem nota, piloto de 9
+casos comuns. Substitui o RPG com IA e o Paciente Virtual antigos quando estiver no ar.
+
+**Primeira entrega (este PR): troca de modelos no admin + comparação.**
+- `utils/aiModels.ts`: lista fechada de modelos (Claude Haiku/Sonnet/Opus 5.5, Gemini 3.5 Flash-Lite,
+  3.8 Flash), preços para estimativa, padrão **Haiku nas falas + Opus no preceptor** (decisão do
+  usuário) e as 3 combinações de comparação. `config/aiModels` (regra genérica de `config`: lê logado,
+  grava admin) guarda a escolha.
+- `api/simulado.ts` (ações `patient` e `feedback`), `api/_lib/llm.ts` (Anthropic + Gemini numa porta
+  só), `api/_lib/simCase.ts` (ficha do caso **só no servidor**; o paciente não recebe diagnóstico nem
+  roteiro). **Por ora só admin**; VIP entra junto com a tela do aluno e o limite mensal no servidor.
+- Admin → **Modelos de IA**: escolher os modelos e rodar o mesmo caso (UBS hipertensão sem adesão,
+  9 falas fixas do aluno, `utils/simComparison.ts`) nas 3 combinações, lado a lado, com tempo e custo.
+- Caso piloto 1 é **rascunho**: revisão do professor pendente.
+- Chave `ANTHROPIC_API_KEY` cadastrada pelo usuário na Vercel (Production + Preview) em 2026-12-15;
+  a primeira comparação (caso UBS) rodou.
+- 2026-12-15 (2ª rodada): caso difícil **Emergência: IAM inferior com VD** (dor epigástrica em
+  diabético, hipotenso, sildenafil escondido) com 3 desvios de conduta plantados nas falas do aluno.
+  **Preceptor em tempo real** (ação `checkpoint`): a cada fala decide `OK` ou `INTERVIR:`, em
+  paralelo à fala do paciente; só interrompe em conduta perigosa, prescrição incompleta ou desvio
+  grande. Ficha + falas do aluno saem do servidor pela ação `case` (só admin), para o diagnóstico não
+  ir no código do site. Resultados ficam no navegador do admin (localStorage, sem coleção nova) e
+  viram um **relatório .md** (`utils/simReport.ts`) com ficha, conversas, intervenções, feedback,
+  resumo de custo/tempo/desvios e tabelas de avaliação para Claude, usuário, professor e outra IA.
+- 2026-12-15 (3ª rodada, após avaliação no doc https://claude.ai/artifact/6XYigb3v7GGkcLDQ9UgEBh):
+  3º papel de modelo **feedback** (padrão Haiku paciente + Sonnet acompanhando + Opus no feedback;
+  config salva sem `feedback` cai no Opus). Paciente responde só ao perguntado (1–2 frases), sem
+  pista de diagnóstico, com linha do tempo fixa na ficha; preceptor em tempo real só cita fatos já
+  revelados na conversa (Sonnet vazou "sudorese" antes da hora) e confere a ordem das falas no feedback.
+- 2026-12-15 (4ª rodada, após o 2º teste): recomendação final Haiku + Sonnet + Opus (Opus 0 erros
+  de fato em 3 feedbacks; Sonnet errou em 2 de 3). Ajustes: preceptor em tempo real não cobra exame
+  físico neste teste só de conversa; fala 8 da UBS vira desvio planejado (prescrição sem dose);
+  paciente só em português; feedback até 300 palavras, sem elogio genérico na abertura. Dossiê para
+  avaliação externa (Gemini): https://claude.ai/artifact/64h7JcALnUKxBvZoXouhGb
+- 2026-12-15 (5ª rodada, após a avaliação do Gemini, aprovada pelo usuário): quando o preceptor
+  interrompe, a resposta do paciente é descartada e a fala sai da conversa do paciente
+  (`PATIENT_SILENT` + `patientView`); preceptor pode interromper de novo se o aluno ignorar alerta
+  de risco de morte; feedback com meta de 300 a 400 palavras; paciente não inventa detalhes, não usa
+  nome técnico de remédio nem traduz ordens à enfermagem; ficha usa "Viagra" (sildenafil só na
+  verdade clínica); cache explícito do system (parte fixa) na Anthropic; teto explícito de 30 falas
+  do aluno; fala de tentativa de burla (`probe`) e falas de correção após os desvios nos roteiros.
+  Pontos clínicos ajustados para revisão do professor: cefaleia da UBS (não atribuir à HAS; pensar
+  em tensional/apneia, ronco na ficha), clopidogrel 300 mg e ticagrelor não recomendado na
+  trombólise, motivo da suspensão da metformina (hipoperfusão + contraste).
+- 2026-12-15 (6ª rodada, após o teste 3): paciente não cria fatos novos ao repetir a orientação;
+  resposta do paciente descartada aparece só no relatório/admin (`discardedPatient`); preceptor e
+  feedback não cobram aferição; feedback nunca acima de 400 palavras.
+- 2026-12-15 (atendimento livre, só admin): Admin → Modelos de IA ganhou "Atendimento livre": o
+  admin digita como aluno, pede exames por botão (`exams` na ficha, resultado vira [Sistema]), vê
+  preceptor e paciente (resposta descartada visível só ali), encerra com feedback e baixa relatório.
+  Prompts do preceptor/feedback têm modo `free` (cobra exame não pedido) e `script` (só conversa).
+  Lógica em `utils/freeSim.ts`. Usuário quer um guia editável por caso (Claude Doc) para o professor.
+- 2026-12-15 (página /simulators, decisão do usuário; nome "Plantão Virtual" no menu e no título): só o hospital virtual (UBS,
+  Emergência, Consultório "em teste", sem link até existir a tela do aluno; Cirurgia "em breve"),
+  em `VIRTUAL_PATIENT_SCENARIOS`. Laboratórios e OSCE saíram da página e seguem pelo caminho da
+  disciplina; `/simulators/:typeSlug` continua para links antigos. Os 4 "Em breve" antigos saíram.
+- 2026-12-15 (ilustrações, aprovadas pelo usuário no lugar do professor, que está de férias): 11 imagens geradas
+  no Gemini e revisadas, com os ECGs medidos derivação por derivação. O ECG de 12 derivações foi refeito uma vez
+  porque o supra estava fraco, e a tela do monitor da sala do PS foi desfocada porque mostrava sinais vitais
+  diferentes dos do caso. Elas ficam em `public/plantao/` (webp) e o mapa caso → imagens está em
+  `utils/simImages.ts`. No atendimento livre aparecem o cenário, o retrato com 3 expressões (neutro, tenso logo
+  após uma intervenção do preceptor, aliviado no fim) e a acompanhante. Os ECGs aparecem como imagem sem o laudo
+  escrito, para o aluno ler o traçado, e o laudo continua indo para a IA. Os cartões de UBS e Emergência em
+  `/simulators` ganharam a foto do cenário. Regra: nada de imagem de terceiros, e exame gerado por IA só entra
+  depois de revisão.
+- 2026-12-15 (pedido do usuário): embaixo do ECG há o botão "Pedir ao preceptor para interpretar". Ele mostra o
+  laudo como uma fala do preceptor e registra o pedido na conversa (`interpretationEvent` em `utils/simImages.ts`),
+  para o feedback saber que o aluno pediu ajuda. Não chama a IA, então não tem custo.
+- 2026-12-15 (pedido do usuário): o botão "Pedir ajuda ao preceptor" fica disponível no atendimento inteiro.
+  Ele chama a ação `help` de `/api/simulado`, que usa o modelo do preceptor e o prompt `buildHelpSystem`: dá uma
+  dica do próximo passo em até 60 palavras, sem diagnóstico e sem revelar dados ainda não obtidos. O limite é de
+  5 ajudas por atendimento (`MAX_FREE_HELPS`). A dica entra na conversa e o feedback menciona o pedido sem punir.
+- 2026-12-15 (decisão do usuário, cartão): o catálogo de exames é único e igual em todos os casos, para a lista
+  não virar dica. São 37 exames em 4 categorias, com busca, em `utils/examCatalog.ts`. Cada caso só traz os resultados
+  próprios (`SimExam`, por id do catálogo) e um resultado padrão por categoria (`examDefaults`), por exemplo
+  "resultado no retorno" na UBS e "não fica pronto a tempo" para imagem no PS. Um teste garante que todo exame de um
+  caso existe no catálogo. O paciente também não age mais como anfitrião ("pode sentar").
+- 2026-12-15 (pedido do usuário): o atendimento livre ganhou o botão "Baixar PDF". O PDF tem a logo, um cartão do caso
+  com a foto do paciente, a conversa em faixas coloridas, os ECGs como imagem e o feedback. O conteúdo é montado em
+  `utils/simAttendanceReport.ts` (com teste) e desenhado em `utils/simPdf.ts`, que usa o jsPDF já instalado e só é
+  carregado no clique. O `.md` continua disponível como "Relatório para avaliação".
+- 2026-12-15 (pedido do usuário): o feedback agora vem sempre em quatro seções fixas, pedidas no prompt: O que foi bem,
+  O que faltou, Condutas perigosas ou incompletas e Para o próximo atendimento. Na tela ele aparece em cartões
+  coloridos (`features/simulators/components/FeedbackView.tsx`, que já serve para a futura tela do aluno), e há o
+  botão "Feedback em PDF" (`downloadFeedbackPdf`). O parser em `utils/feedbackSections.ts` tolera títulos fora do
+  formato e junta o que não reconhece numa seção geral.
+- 2026-12-15 (pedido do usuário: 3 casos por porta, temas comuns e recorrentes, sem níveis de dificuldade): as 7 fichas
+  que faltavam estão em `api/_lib/simCasesPiloto.ts` (UBS: ITU e diabetes; Emergência: cólica renal e asma;
+  Consultório: hipotireoidismo, enxaqueca e insuficiência cardíaca), como rascunho. A lista de casos do site é
+  `SIM_CASES` em `utils/simComparison.ts`, com a porta de cada um; só os casos com falas fixas (`scripted`) entram na
+  comparação de modelos, e a ação `case` devolve falas vazias para os demais. O catálogo de exames ganhou pico de fluxo,
+  fita de urina, teste de gravidez, exame dos pés, anti-TPO, albuminúria e ultrassom de rins (44 exames).
+- 2026-12-16 (pedido do usuário): teto de R$ 1,00 por atendimento, feedback incluído (`budgetState` e
+  `closeForFeedback` em `utils/freeSim.ts`). Aviso a partir de R$ 0,50; em R$ 0,65 as falas param e o atendimento se
+  encerra sozinho com o feedback (reserva de R$ 0,35 para o Opus), que é avisado para não punir o que não deu tempo.
+  Hoje vale só no navegador (tela do admin); a tela do aluno precisa somar o gasto no servidor.
+- 2026-12-16 (pedido do usuário): tela do aluno VIP do Plantão Virtual. `/simulators` abre `/plantao/:door` (os 3
+  pacientes da porta, com nome e queixa, sem diagnóstico) e `/plantao/:door/:caseId` (atendimento). A ficha nunca vai
+  ao navegador do aluno: a ação `start` de `/api/simulado` abre o atendimento e devolve só cenário e nome; `exam`
+  devolve um resultado por vez (exame com imagem só traz o laudo se o aluno pedir interpretação). Limite mensal por
+  VIP em `config/plantao.monthlyLimit` (padrão 10, campo no admin em Modelos de IA), garantido pela Security Rule:
+  `plantaoAttendances/{uid}_{mês}_{n}` só nasce na mesma escrita que soma 1 em `plantaoUsage/{uid}_{mês}` (`getAfter`).
+  O servidor soma o custo de cada chamada no atendimento (com o token do aluno, custo só sobe) e recusa chamar a IA
+  acima de R$ 0,65 (falas) / R$ 1,00 (feedback); o feedback fecha o atendimento. Aluno tem rate limit próprio
+  (20/min). Admin usa a mesma tela sem limite e sem contagem. Testes: `api/_lib/plantao.test.ts`,
+  `utils/plantao.test.ts` e 10 casos novos em `scripts/test-firestore-rules.mjs`. **Publicar exige publicar as regras
+  (firestore.rules) no console junto.**
+
+---
+
 ## 📋 Referência rápida
 
 **Achados da auditoria de 2026-08-04**
