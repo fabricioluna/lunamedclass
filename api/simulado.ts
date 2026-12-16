@@ -8,6 +8,7 @@ import {
 } from './_lib/simCase.js';
 import { findAiModel, parseAiModelsConfig, type AiModelsConfig } from '../utils/aiModels.js';
 import { findCatalogExam, resolveExamResult } from '../utils/examCatalog.js';
+import { countHelpNotes, MAX_FREE_HELPS } from '../utils/simHelp.js';
 import {
   attendanceId, checkAttendance, costMicroUsd, examHasImage, isAttendanceIdOf, parseAttendance, parseMonthlyLimit, plantaoRest, usageCount, usagePath,
 } from './_lib/plantao.js';
@@ -126,10 +127,16 @@ export default async function handler(req: SimRequest, res: SimResponse) {
   const isHelp = action === 'help';
   const rawHistory = req.body?.history;
   const history = isHelp && Array.isArray(rawHistory) && rawHistory.length === 0 ? [] : sanitizeHistory(rawHistory);
-  // A ajuda pode vir depois de exames pedidos e ainda sem fala nova: aceita anotações do turno seguinte.
-  const notes = history && sanitizeNotes(req.body?.notes, Math.ceil(history.length / 2) + (isHelp ? 1 : 0));
+  // A ajuda e o feedback podem vir depois de exames e ajudas ainda sem fala nova: aceitam anotações
+  // do turno seguinte (antes, encerrar com uma ajuda pendente dava "Pedido inválido").
+  const notes = history && sanitizeNotes(req.body?.notes, Math.ceil(history.length / 2) + (isHelp || action === 'feedback' ? 1 : 0));
   if ((action !== 'patient' && action !== 'checkpoint' && action !== 'feedback' && !isHelp) || !simCase || !history || !notes) {
     return res.status(400).json({ error: 'Pedido inválido.' });
+  }
+  // Teto de ajudas por atendimento, contado nas anotações que o cliente manda (quem tirar as ajudas
+  // do histórico ainda esbarra no teto de custo do atendimento).
+  if (isHelp && countHelpNotes(notes) >= MAX_FREE_HELPS) {
+    return res.status(409).json({ error: `Você já usou as ${MAX_FREE_HELPS} ajudas deste atendimento.`, code: 'plantao-helps' });
   }
   if ((action === 'patient' || action === 'checkpoint') && history[history.length - 1].role !== 'student') {
     return res.status(400).json({ error: 'A última mensagem precisa ser do aluno.' });

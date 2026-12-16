@@ -296,13 +296,13 @@ Use EXATAMENTE estes quatro títulos, nesta ordem, cada um numa linha começando
 ## O que foi bem
 (com exemplos do próprio atendimento)
 ## O que faltou
-(seguindo o roteiro, e por que importa)
+(cada tópico diz o que era esperado do estudante, de forma concreta: a pergunta exata, o exame ou a conduta com dose, e em seguida por que isso importa neste paciente)
 ## Condutas perigosas ou incompletas
-(dose, via, intervalo; se não houver, escreva "- Nenhuma neste atendimento.")
+(o que ele fez, o que seria o correto com dose, via e intervalo, e o risco para o paciente; se não houver, escreva "- Nenhuma neste atendimento.")
 ## Para o próximo atendimento
 (uma ou duas sugestões práticas)
 Destaque em **negrito** só o essencial de cada tópico (o remédio, a dose, o exame ou a pergunta-chave), no máximo um destaque por tópico.
-Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Seja direto e use tópicos curtos, com meta de 300 a 400 palavras e nunca mais de 400: se faltar espaço, priorize as condutas perigosas e o que mais muda o próximo atendimento.`;
+Seja fiel à transcrição: não atribua ao estudante nada que ele não disse. Antes de afirmar que o estudante fez algo antes ou depois de outra coisa, confira a ordem das falas. Seja direto e use tópicos curtos, com meta de 350 a 450 palavras e nunca mais de 450: se faltar espaço, priorize as condutas perigosas e o que mais muda o próximo atendimento.`;
 
 // Anotações que acompanham a conversa: o que o sistema mostrou antes de uma fala do aluno
 // (event) e as intervenções do preceptor depois dela. `turn` = índice da fala do aluno (0, 1, 2...).

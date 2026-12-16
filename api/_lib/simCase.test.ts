@@ -100,6 +100,9 @@ describe('sanitizeHistory', () => {
 describe('sanitizeNotes', () => {
   it('aceita ausência, eventos e intervenções dentro das falas existentes', () => {
     expect(sanitizeNotes(undefined, 2)).toEqual([]);
+    // Ajuda e feedback aceitam anotações do turno seguinte (ajuda pendente ao encerrar).
+    expect(sanitizeNotes([{ turn: 2, kind: 'event', text: 'Ajuda' }], 2)).toBeNull();
+    expect(sanitizeNotes([{ turn: 2, kind: 'event', text: 'Ajuda' }], 3)).toHaveLength(1);
     expect(sanitizeNotes([{ turn: 1, kind: 'event', text: ' ECG ' }], 2)).toEqual([{ turn: 1, kind: 'event', text: 'ECG' }]);
   });
 
@@ -150,9 +153,9 @@ describe('patientView', () => {
     expect(CLIENT_PATIENT_SILENT).toBe(PATIENT_SILENT);
   });
 
-  it('o preceptor pode insistir em risco de morte e o feedback tem meta de 300 a 400 palavras', () => {
+  it('o preceptor pode insistir em risco de morte e o feedback tem meta de 350 a 450 palavras', () => {
     expect(buildCheckpointSystem(EMERG_DOR_TORACICA)).toContain('interrompa de novo');
-    expect(buildPreceptorSystem(EMERG_DOR_TORACICA)).toContain('300 a 400 palavras');
+    expect(buildPreceptorSystem(EMERG_DOR_TORACICA)).toContain('350 a 450 palavras');
     expect(buildPatientSystem(UBS_HIPERTENSAO)).toContain('Não invente detalhes');
   });
 });
