@@ -2,39 +2,25 @@ import React, { useState, useEffect } from 'react';
 import { SimulationInfo, OsceStation, AcademicUnit } from '../../types';
 import { Milestone, Layers } from 'lucide-react';
 import { fetchOsceStationsOnce } from '../../services/osceService';
-import { stationModeMatchesType } from '../simulators/simulatorTypesConfig';
-import { fetchAiTrialConfig } from '../../services/aiTrialService';
-import { isAiMode } from '../../utils/aiTrial';
 
 interface OsceSetupViewProps {
   discipline: SimulationInfo;
-  availableStations?: OsceStation[]; // Opcional, pois não dependeremos mais do Global Fetch
   selectedUnit: AcademicUnit; 
   onStart: (station: OsceStation) => void;
   onBack: () => void;
-  setupMode?: 'static' | 'rpg' | 'guided' | 'ai' | 'lab' | 'all'; 
 }
 
 const OsceSetupView: React.FC<OsceSetupViewProps> = ({ 
   discipline, 
   selectedUnit,
   onStart, 
-  onBack, 
-  setupMode = 'all' 
+  onBack
 }) => {
   const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
   
   // === NOVO: BUSCA SOB DEMANDA (ON-DEMAND FETCHING) ===
   const [localStations, setLocalStations] = useState<OsceStation[]>([]);
   const [isFetching, setIsFetching] = useState(true);
-  // Item 6.26: casos com IA são VIP; o caso de Teste de cada modo ganha selo próprio.
-  const [trialStationIds, setTrialStationIds] = useState<string[]>([]);
-
-  useEffect(() => {
-    fetchAiTrialConfig().then((config) => setTrialStationIds(config.stationIds));
-  }, []);
-
-  const isUC = discipline.category === 'UC';
 
   useEffect(() => {
     const fetchStationsOnDemand = async () => {
@@ -45,17 +31,7 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
 
         // REPLICA A REGRA DE NEGÓCIO QUE ANTES FICAVA NO APP.TSX
         const filteredStations = parsedStations.filter(s => {
-          const isCorrectDisc = s.disciplineId === discipline.id;
-          const sUnit = s.unit || 'N1';
-          const isCorrectUnit = isUC ? true : sUnit === selectedUnit;
-
-          if (!isCorrectDisc || !isCorrectUnit) return false;
-
-          if (setupMode === 'static') return s.mode === 'clinical';
-          if (setupMode === 'rpg') return stationModeMatchesType(s.mode, 'rpg');
-          if (setupMode === 'guided') return s.mode === 'guided';
-          if (setupMode === 'ai') return s.mode === 'ai';
-          return true;
+          return s.mode === 'clinical' && s.disciplineId === discipline.id && (s.unit || 'N1') === selectedUnit;
         });
 
         setLocalStations(filteredStations);
@@ -67,34 +43,8 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
     };
 
     fetchStationsOnDemand();
-  }, [discipline.id, isUC, selectedUnit, setupMode]);
+  }, [discipline.id, selectedUnit]);
   // ======================================================
-
-  // LUNA ENGINE 2.0: Lógica de Cabeçalho Contextual
-  let headerEmoji = '🩺';
-  let headerTitle = 'Laboratório de Habilidades';
-  let headerSubtitle = discipline.title;
-
-  if (isUC || setupMode === 'lab') {
-    headerEmoji = '🔬';
-    headerTitle = 'Laboratório Virtual';
-  } else if (setupMode === 'ai') {
-    headerEmoji = '🤖';
-    headerTitle = 'Paciente Virtual';
-    headerSubtitle = 'Anamnese livre conversando com a IA';
-  } else if (setupMode === 'rpg') {
-    headerEmoji = '🎮';
-    headerTitle = 'RPG com IA';
-    headerSubtitle = 'Digite a conduta a cada cena; a IA interpreta o que você escreveu';
-  } else if (setupMode === 'guided') {
-    headerEmoji = '🎮';
-    headerTitle = 'RPG Guiado';
-    headerSubtitle = 'Casos de técnica: escolha a conduta entre as alternativas a cada cena';
-  } else if (setupMode === 'static') {
-    headerEmoji = '📋';
-    headerTitle = 'Simulado Estático';
-    headerSubtitle = 'Checklists sequenciais e protocolos oficiais';
-  }
 
   const handleSurpriseAll = () => {
     if (localStations.length === 0) return;
@@ -124,7 +74,7 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
         <div className="flex flex-col items-center justify-center py-24 bg-white rounded-[2.5rem] shadow-xl border border-gray-100 mb-8">
            <div className="w-12 h-12 border-4 border-[#003366]/10 border-t-[#D4A017] rounded-full animate-spin mb-4"></div>
            <h3 className="text-[#003366] font-black uppercase tracking-widest text-xs">Sincronizando Simulações Clínicas...</h3>
-           <p className="text-gray-400 text-[10px] font-bold mt-2 uppercase">Preparando Luna Engine 2.0</p>
+           <p className="text-gray-400 text-[10px] font-bold mt-2 uppercase">Preparando as estações</p>
         </div>
       )}
 
@@ -133,22 +83,20 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
         <div className="bg-white rounded-[2.5rem] p-8 md:p-12 shadow-2xl border border-gray-100">
           {/* CABEÇALHO DINÂMICO COM CONTEXTO DE UNIDADE */}
           <div className="text-center mb-10 border-b pb-8">
-            <div className="text-5xl mb-4">{headerEmoji}</div>
+            <div className="text-5xl mb-4">📋</div>
             <div className="flex flex-col items-center gap-2 mb-4">
               <h2 className="text-3xl font-black text-[#003366] uppercase mb-2 tracking-tighter">
-                {headerTitle}
+                Simulado OSCE
               </h2>
               
               {/* BADGE DE UNIDADE: Essencial para Habilidades Médicas */}
-              {!isUC && (
-                <div className="flex items-center gap-1.5 bg-blue-50 text-[#003366] px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100 shadow-sm">
+                              <div className="flex items-center gap-1.5 bg-blue-50 text-[#003366] px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-blue-100 shadow-sm">
                   {selectedUnit === 'N1' ? <Milestone size={12} /> : <Layers size={12} />}
                   Unidade {selectedUnit}
                 </div>
-              )}
             </div>
             <p className="text-[#D4A017] text-[10px] font-black uppercase tracking-[0.3em]">
-              {headerSubtitle}
+              Escolha as ações certas e coloque em ordem
             </p>
           </div>
 
@@ -156,7 +104,7 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
              <div className="text-center py-12 bg-gray-50 rounded-[2rem] border-2 border-dashed border-gray-200">
                 <span className="text-4xl opacity-20 block mb-4">📁</span>
                 <p className="text-gray-400 font-bold uppercase tracking-widest text-[10px]">
-                  Nenhuma estação disponível para a {isUC ? 'disciplina' : `Unidade ${selectedUnit}`} neste modo.
+                  Nenhuma estação disponível para a Unidade {selectedUnit}.
                 </p>
              </div>
           ) : selectedTheme === null ? (
@@ -167,18 +115,16 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
                 <button
                   onClick={handleSurpriseAll}
-                  className={`sm:col-span-2 p-6 hover:bg-[#D4A017] hover:text-[#003366] rounded-[1.5rem] transition-all flex items-center justify-between group shadow-lg
-                    ${setupMode === 'ai' ? 'bg-[#001f3f] text-[#D4A017]' : 'bg-[#003366] text-white'}
-                  `}
+                  className="sm:col-span-2 p-6 hover:bg-[#D4A017] hover:text-[#003366] rounded-[1.5rem] transition-all flex items-center justify-between group shadow-lg bg-[#003366] text-white"
                 >
                   <div className="flex items-center gap-5 text-left">
                     <div className="text-4xl group-hover:animate-spin">🎲</div>
                     <div>
                       <h3 className="text-lg font-black uppercase tracking-tight">
-                        {isUC ? 'Bancada Surpresa (Geral)' : 'Caso Surpresa (Geral)'}
+                        Caso Surpresa (Geral)
                       </h3>
                       <p className="text-[10px] font-bold opacity-80 uppercase tracking-widest">
-                        Sorteia entre as {localStations.length} estações da {isUC ? 'UC' : `Unidade ${selectedUnit}`}
+                        Sorteia entre as {localStations.length} estações da Unidade {selectedUnit}
                       </p>
                     </div>
                   </div>
@@ -214,7 +160,7 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
           ) : (
             <div className="animate-in slide-in-from-right-8 duration-300">
               <label className="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-6 text-center">
-                2º Passo: Selecione {isUC ? `a Bancada de ${selectedTheme}` : `o Caso de ${selectedTheme}`}
+                2º Passo: Selecione o Caso de {selectedTheme}
               </label>
               <div className="grid grid-cols-1 gap-4">
                 <button
@@ -250,42 +196,10 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
                           {station.title}
                         </h3>
                         <div className="flex gap-2 mt-2">
-                          {station.mode === 'rpg' ? (
-                            <span className="bg-purple-100 text-purple-700 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-purple-200 flex items-center gap-1">
-                              🎮 Luna Engine
-                            </span>
-                          ) : station.mode === 'guided' ? (
-                            <span className="bg-purple-100 text-purple-700 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-purple-200 flex items-center gap-1">
-                              {setupMode === 'rpg' ? '🤖 RPG com IA' : '🧭 RPG Guiado'}
-                            </span>
-                          ) : station.mode === 'ai' ? (
-                            <span className="bg-green-100 text-green-700 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-green-200 flex items-center gap-1">
-                              🤖 Paciente Virtual
-                            </span>
-                          ) : (
-                            <span className="bg-blue-100 text-blue-700 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-blue-200 flex items-center gap-1">
-                              📋 Simulado Estático
-                            </span>
-                          )}
-                          
-                          {isAiMode(station.mode) && (
-                            trialStationIds.includes(station.firebaseId ?? station.id) ? (
-                              <span className="bg-emerald-100 text-emerald-700 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-emerald-200">
-                                🧪 Teste grátis
-                              </span>
-                            ) : (
-                              <span className="bg-amber-100 text-amber-800 text-[8px] font-black uppercase px-2 py-0.5 rounded border border-amber-200">
-                                👑 VIP
-                              </span>
-                            )
-                          )}
-
                           {/* TAG DE UNIDADE PARA CONFERÊNCIA FINAL */}
-                          {!isUC && (
-                            <span className="bg-blue-50 text-[#003366] text-[8px] font-black uppercase px-2 py-0.5 rounded border border-blue-100">
+                                                      <span className="bg-blue-50 text-[#003366] text-[8px] font-black uppercase px-2 py-0.5 rounded border border-blue-100">
                               {station.unit || 'N1'}
                             </span>
-                          )}
                         </div>
                       </div>
                     </div>
