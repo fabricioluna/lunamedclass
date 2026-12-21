@@ -34,43 +34,12 @@ const STATIC_TEMPLATE = [
   },
 ];
 
-// Modelo do RPG guiado: cenas lineares; em cada uma, 4 a 6 condutas com o desfecho/consequência
-// de cada uma. `reveals` (valores aferidos) só aparece depois da conduta correta.
-const GUIDED_TEMPLATE = [
-  {
-    slug: 'hm1-exemplo-rpg-pa',
-    title: 'Título do caso',
-    theme: '(opcional) tema da disciplina — se omitido, usa o tema escolhido na tela',
-    unit: 'N1',
-    setting: 'Onde a cena acontece e o material disponível',
-    scenario: 'Caso apresentado ao aluno',
-    task: 'O que o aluno deve realizar (e o que NÃO precisa fazer)',
-    tip: '(opcional) dica exibida no resultado',
-    scenes: [
-      {
-        narrative: 'O que o aluno vê, ouve e sente nesta cena.',
-        patient: '(opcional) fala do paciente ou da equipe',
-        prompt: '(opcional) pergunta ao aluno — padrão: "O que você faz agora?"',
-        choices: [
-          { action: 'Conduta correta', correct: true, feedback: 'Desfecho da conduta certa.' },
-          { action: 'Conduta errada 1', feedback: 'Consequência narrada + por que está errada.' },
-          { action: 'Conduta errada 2', feedback: 'Consequência narrada + por que está errada.' },
-          { action: 'Conduta errada 3', feedback: 'Consequência narrada + por que está errada.' },
-        ],
-        reveals: [{ label: 'Pressão arterial', value: '120/80 mmHg' }],
-      },
-    ],
-    checklist: ['(opcional) critério de avaliação exibido no resultado'],
-  },
-];
-
-const downloadTemplate = (mode: OsceImportMode) => {
-  const isGuided = mode === 'guided';
-  const blob = new Blob([JSON.stringify(isGuided ? GUIDED_TEMPLATE : STATIC_TEMPLATE, null, 2)], { type: 'application/json' });
+const downloadTemplate = () => {
+  const blob = new Blob([JSON.stringify(STATIC_TEMPLATE, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = isGuided ? 'modelo-rpg-guiado.json' : 'modelo-estacao-estatica.json';
+  link.download = 'modelo-estacao-estatica.json';
   link.click();
   URL.revokeObjectURL(url);
 };
@@ -93,8 +62,6 @@ const ImportPreviewItem = ({ item }: { item: ParsedOsceItem }) => {
         <p className="text-[9px] font-bold uppercase tracking-widest opacity-70 mt-1">
           {station.unit} • {station.theme}
           {steps && ` • ${steps.steps.length} passos • ${steps.distractors.length} distratores`}
-          {station.mode === 'guided' && ` • ${station.scenes.length} cenas • ${station.scenes.filter(s => s.reveals?.length).length} com valores aferidos`}
-          {(station.mode === 'rpg' || station.mode === 'ai') && ` • ${Object.keys(station.phases).length} fases`}
         </p>
       )}
       {errors.map((e, i) => (
@@ -103,20 +70,6 @@ const ImportPreviewItem = ({ item }: { item: ParsedOsceItem }) => {
       {warnings.map((w, i) => (
         <p key={`w${i}`} className="text-[10px] font-bold text-amber-200 mt-2 flex gap-1"><AlertTriangle size={12} className="shrink-0 mt-0.5" /> {w}</p>
       ))}
-      {station?.mode === 'guided' && station.scenes.length > 0 && (
-        <details className="mt-2">
-          <summary className="text-[9px] font-black uppercase tracking-widest cursor-pointer opacity-80">Ver cenas</summary>
-          <ol className="mt-2 space-y-2 list-decimal list-inside text-[11px]">
-            {station.scenes.map((scene, i) => (
-              <li key={i}>
-                {scene.narrative.length > 90 ? `${scene.narrative.slice(0, 90)}…` : scene.narrative}
-                <span className="opacity-70"> — certa: {scene.choices.filter(c => c.correct).map(c => c.action).join(' / ')}</span>
-                {scene.reveals?.length ? <span className="text-green-200"> (revela {scene.reveals.map(r => r.label).join(', ')})</span> : null}
-              </li>
-            ))}
-          </ol>
-        </details>
-      )}
       {steps && steps.steps.length > 0 && (
         <details className="mt-2">
           <summary className="text-[9px] font-black uppercase tracking-widest cursor-pointer opacity-80">Ver gabarito</summary>
@@ -150,7 +103,6 @@ const AdminOsce: React.FC<AdminOsceProps> = ({
   const [typeFilter, setTypeFilter] = useState<'all' | OsceImportMode>('all');
 
   // --- ESTADOS DE IMPORTAÇÃO (LADO ESQUERDO) ---
-  const [importMode, setImportMode] = useState<OsceImportMode>('clinical');
   const [oscePeriod, setOscePeriod] = useState(''); 
   const [osceDiscipline, setOsceDiscipline] = useState('');
   
@@ -181,7 +133,7 @@ const AdminOsce: React.FC<AdminOsceProps> = ({
     const reader = new FileReader();
     reader.onload = (event) => {
       const parsed = parseOsceImport(String(event.target?.result ?? ''), {
-        mode: importMode,
+        mode: 'clinical',
         disciplineId: osceDiscipline,
         defaultUnit: osceUnit,
         forceUnitN1: selectedDiscObj?.category === 'UC',
@@ -239,28 +191,8 @@ const AdminOsce: React.FC<AdminOsceProps> = ({
               <UploadCloud size={20}/> Importar Simulado
             </h3>
 
-            {/* SELETOR DE MODO - O ADMIN ESCOLHE O MOTOR AQUI */}
-            <div className="bg-gray-50 p-2 rounded-2xl mb-6 grid grid-cols-2 gap-1 border border-gray-100">
-                <button
-                    onClick={() => setImportMode('clinical')}
-                    className={`flex flex-col items-center py-3 rounded-xl transition-all ${importMode === 'clinical' ? 'bg-white shadow-sm text-blue-600' : 'text-gray-400 hover:text-gray-600'}`}
-                >
-                    <ClipboardList size={20} />
-                    <span className="text-[7px] font-black uppercase mt-1">Estático</span>
-                </button>
-                <button
-                    onClick={() => setImportMode('guided')}
-                    className={`flex flex-col items-center py-3 rounded-xl transition-all ${importMode === 'guided' ? 'bg-white shadow-sm text-purple-600' : 'text-gray-400 hover:text-gray-600'}`}
-                >
-                    <Route size={20} />
-                    <span className="text-[7px] font-black uppercase mt-1">RPG Guiado</span>
-                </button>
-            </div>
-
             <p className="text-[10px] text-gray-500 font-medium leading-relaxed mb-4 px-1">
-              {importMode === 'guided'
-                ? 'Casos de técnica cena a cena, com alternativas. Aparece para o aluno em "RPG Guiado".'
-                : 'Checklist sequencial com passos e distratores. Aparece em "Simulado Estático".'}
+              Lista de ações certas e distratores que o aluno coloca em ordem.
             </p>
 
             <form onSubmit={handleOsceReadPreview} className="space-y-4">
@@ -288,21 +220,19 @@ const AdminOsce: React.FC<AdminOsceProps> = ({
               </select>
               <input type="file" accept=".json" onChange={e => setOsceFile(e.target.files ? e.target.files[0] : null)} className="w-full text-[10px] text-gray-400 font-black uppercase p-4 bg-gray-50 rounded-xl border-2 border-dashed border-gray-200" required />
               <button type="submit" disabled={!osceFile} className="w-full bg-[#003366] text-white py-4 rounded-xl font-black uppercase text-[10px] tracking-widest shadow-lg hover:bg-[#D4A017] transition-all disabled:opacity-50">
-                Visualizar como {importMode.toUpperCase()} 👁️
+                Visualizar 👁️
               </button>
             </form>
 
-            {(importMode === 'clinical' || importMode === 'guided') && (
-              <button onClick={() => downloadTemplate(importMode)} className="w-full mt-3 flex items-center justify-center gap-2 text-[#003366] bg-blue-50 border border-blue-100 py-3 rounded-xl font-black uppercase text-[9px] tracking-widest hover:bg-blue-100 transition-all">
-                <Download size={14} /> {importMode === 'guided' ? 'Baixar modelo de RPG guiado' : 'Baixar modelo de estação estática'}
+              <button onClick={downloadTemplate} className="w-full mt-3 flex items-center justify-center gap-2 text-[#003366] bg-blue-50 border border-blue-100 py-3 rounded-xl font-black uppercase text-[9px] tracking-widest hover:bg-blue-100 transition-all">
+                <Download size={14} /> Baixar modelo de estação
               </button>
-            )}
           </div>
         ) : (
           <div className="bg-[#003366] p-8 rounded-[2.5rem] border shadow-xl text-white animate-in zoom-in">
             <h3 className="text-xl font-black text-[#D4A017] mb-2 uppercase tracking-tighter">Pré-visualização</h3>
             <p className="text-xs mb-4 opacity-80 font-medium">
-              <b>{oscePreview.length}</b> estações no formato <b>{importMode.toUpperCase()}</b>.
+              <b>{oscePreview.length}</b> estações.
               {previewErrorCount > 0 && <> <b className="text-red-200">{previewErrorCount} com erro</b> — corrija o arquivo e leia de novo.</>}
             </p>
             <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1 mb-6 custom-scrollbar-white">
@@ -340,7 +270,7 @@ const AdminOsce: React.FC<AdminOsceProps> = ({
           <div className="flex flex-wrap gap-2">
             <button onClick={() => setTypeFilter('all')} className={`px-4 py-2 rounded-full text-[9px] font-black uppercase tracking-widest border transition-all ${typeFilter === 'all' ? 'bg-[#003366] text-white border-[#003366]' : 'bg-white text-gray-400 border-gray-100'}`}>Todos</button>
             <button onClick={() => setTypeFilter('clinical')} className={`px-4 py-2 rounded-full text-[9px] font-black uppercase tracking-widest border transition-all flex items-center gap-2 ${typeFilter === 'clinical' ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-blue-400 border-blue-100'}`}><ClipboardList size={12}/> Estático</button>
-            <button onClick={() => setTypeFilter('guided')} className={`px-4 py-2 rounded-full text-[9px] font-black uppercase tracking-widest border transition-all flex items-center gap-2 ${typeFilter === 'guided' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-purple-400 border-purple-100'}`}><Route size={12}/> RPG Guiado</button>
+            <button onClick={() => setTypeFilter('guided')} className={`px-4 py-2 rounded-full text-[9px] font-black uppercase tracking-widest border transition-all flex items-center gap-2 ${typeFilter === 'guided' ? 'bg-purple-600 text-white border-purple-600' : 'bg-white text-purple-400 border-purple-100'}`}><Route size={12}/> RPG Guiado (arquivado)</button>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-4 gap-2">

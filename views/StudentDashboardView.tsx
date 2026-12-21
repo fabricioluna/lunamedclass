@@ -1,27 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth, UserProfile } from '../contexts/AuthContext';
 import { subscribeToMyResults } from '../services/resultsService';
 import { fetchAllFlashcardProgressDocs } from '../services/flashcardsService';
-import { fetchLabSimulationById } from '../services/labService';
-import { getWeakestCards, getDeckMastery, type SrsCardState } from '../utils/srs';
-import { QuizResult, LabSimulation, AcademicUnit } from '../types';
-import { BrainCircuit, ChevronLeft, Zap, Star, TrendingUp, TrendingDown, CheckCircle, XCircle, Brain, ChevronRight } from 'lucide-react';
+import { getDeckMastery, type SrsCardState } from '../utils/srs';
+import { isRoteiroDeckId } from '../utils/roteiroStudy';
+import { QuizResult } from '../types';
+import { BrainCircuit, ChevronLeft, Zap, Star, TrendingUp, TrendingDown, CheckCircle, XCircle, Brain } from 'lucide-react';
 
 interface StudentDashboardProps {
   onBack: () => void;
-}
-
-// "Ponto fraco" de flashcard já enriquecido com o contexto do Lab de origem (título, disciplina,
-// unidade) para virar um link de estudo direto — a recomendação pedida no item 6.3.
-interface WeakLabCard {
-  simulationId: string;
-  simulationTitle: string;
-  disciplineId: string;
-  unit?: AcademicUnit;
-  cardId: string;
-  answerLabel?: string;
-  againCount: number;
 }
 
 // Visão consolidada do estudo de flashcards, somando todos os baralhos do aluno.
@@ -33,12 +20,9 @@ interface FlashcardOverview {
 
 const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
   const { userProfile, currentUser } = useAuth();
-  const navigate = useNavigate();
   const [results, setResults] = useState<QuizResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [weakestCards, setWeakestCards] = useState<WeakLabCard[]>([]);
   const [flashcardOverview, setFlashcardOverview] = useState<FlashcardOverview | null>(null);
-  const [isLoadingWeakest, setIsLoadingWeakest] = useState(true);
 
   useEffect(() => {
     let isMounted = true;
@@ -73,73 +57,23 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
     };
   }, [currentUser]);
 
-  // "Seus pontos fracos no Laboratório Virtual" (Etapa 6, item 6.3): 1 leitura de coleção pra
-  // pegar TODO o progresso de flashcards do aluno (sem precisar saber os IDs das simulações de
-  // antemão — ver fetchAllFlashcardProgressDocs), rankeia globalmente por erros/ease, e só
-  // então busca os poucos labs de origem do top 5 pra montar o link de estudo.
+  // Resumo dos flashcards dos roteiros: 1 leitura de coleção. O progresso salvo no antigo
+  // Laboratório Virtual continua no banco, mas não conta mais aqui.
   useEffect(() => {
-    if (!currentUser) {
-      setIsLoadingWeakest(false);
-      return;
-    }
-
+    if (!currentUser) return;
     let cancelled = false;
-    setIsLoadingWeakest(true);
 
     fetchAllFlashcardProgressDocs(currentUser.uid)
-      .then(async (docs) => {
-        // Junta o progresso de todos os baralhos num mapa só para a visão consolidada.
+      .then((docs) => {
         const allCards: Record<string, SrsCardState> = {};
-        for (const docData of docs) {
+        for (const docData of docs.filter((d) => isRoteiroDeckId(d.simulationId))) {
           for (const [cardId, state] of Object.entries(docData.cards)) {
             allCards[`${docData.simulationId}:${cardId}`] = state;
           }
         }
         if (!cancelled) setFlashcardOverview(getDeckMastery(allCards));
-
-        const globalWeakest = docs
-          .flatMap((docData) =>
-            getWeakestCards(docData.cards, 5).map((card) => ({ ...card, simulationId: docData.simulationId }))
-          )
-          .sort((a, b) => b.againCount - a.againCount || b.effortCount - a.effortCount)
-          .slice(0, 5);
-
-        if (globalWeakest.length === 0) {
-          if (!cancelled) setWeakestCards([]);
-          return;
-        }
-
-        const simulationIds = Array.from(new Set(globalWeakest.map((card) => card.simulationId)));
-        const simulations = await Promise.all(simulationIds.map((id) => fetchLabSimulationById(id)));
-        const simulationById = new Map(
-          simulations
-            .filter((sim): sim is LabSimulation => !!sim)
-            .map((sim) => [sim.firebaseId || sim.id, sim])
-        );
-
-        const enriched = globalWeakest
-          .map((card): WeakLabCard | null => {
-            const sim = simulationById.get(card.simulationId);
-            if (!sim) return null; // Simulação apagada depois do progresso salvo — não linka pra nada.
-            return {
-              simulationId: card.simulationId,
-              simulationTitle: sim.title,
-              disciplineId: sim.disciplineId,
-              unit: sim.unit,
-              cardId: card.cardId,
-              answerLabel: card.answerLabel,
-              againCount: card.againCount,
-            };
-          })
-          .filter((card): card is WeakLabCard => card !== null);
-
-        if (!cancelled) setWeakestCards(enriched);
       })
-      .catch((error) => {
-        console.error('Erro ao carregar pontos fracos de flashcards:', error);
-        if (!cancelled) setWeakestCards([]);
-      })
-      .finally(() => { if (!cancelled) setIsLoadingWeakest(false); });
+      .catch((error) => console.error('Erro ao carregar o resumo dos flashcards:', error));
 
     return () => { cancelled = true; };
   }, [currentUser]);
@@ -283,13 +217,13 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
 
       </div>
 
-      {/* FLASHCARDS DO LABORATÓRIO VIRTUAL — visão consolidada (Etapa 6, item 6.5).
+      {/* FLASHCARDS DOS ROTEIROS — visão consolidada (Etapa 6, item 6.5).
           Vem do estado de repetição espaçada, não de quizResults: são métricas de estudo
           (o que já está memorizado, o que vence hoje), não de nota. */}
-      {!isLoadingWeakest && flashcardOverview && flashcardOverview.studied > 0 && (
+      {flashcardOverview && flashcardOverview.studied > 0 && (
         <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm mb-8">
           <h3 className="text-[10px] font-black text-[#003366] uppercase tracking-widest mb-4 flex items-center gap-1.5">
-            <Brain size={14}/> Flashcards do Laboratório Virtual
+            <Brain size={14}/> Flashcards dos Roteiros
           </h3>
           <div className="grid grid-cols-3 gap-4">
             <div className="text-center p-3 rounded-2xl bg-gray-50">
@@ -308,33 +242,6 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
           <p className="text-[10px] text-gray-400 font-medium mt-4 text-center">
             Um card entra em "Memorizados" quando você marca "Lembrei fácil".
           </p>
-        </div>
-      )}
-
-      {/* SEUS PONTOS FRACOS NO LABORATÓRIO VIRTUAL (Etapa 6, item 6.3) */}
-      {!isLoadingWeakest && weakestCards.length > 0 && (
-        <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm mb-8">
-          <h3 className="text-[10px] font-black text-red-600 uppercase tracking-widest mb-4 flex items-center gap-1.5">
-            <Brain size={14}/> Seus Pontos Fracos no Laboratório Virtual
-          </h3>
-          <div className="space-y-2">
-            {weakestCards.map((card) => (
-              <button
-                key={`${card.simulationId}-${card.cardId}`}
-                onClick={() => navigate(`/disciplina/${card.disciplineId}/lab/simulacao/${card.simulationId}${card.unit ? `?unit=${card.unit}` : ''}`)}
-                className="w-full flex items-center justify-between text-left p-3 rounded-xl bg-gray-50 hover:bg-red-50 border border-transparent hover:border-red-100 transition-all group"
-              >
-                <div className="min-w-0">
-                  <p className="font-bold text-[#003366] text-sm truncate">{card.answerLabel || 'Card sem identificação salva'}</p>
-                  <p className="text-[9px] text-gray-400 font-bold uppercase tracking-wider truncate">{card.simulationTitle}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0 pl-3">
-                  <span className="text-[10px] font-black bg-red-50 text-red-600 px-2 py-0.5 rounded-lg">{card.againCount}x não lembrada</span>
-                  <ChevronRight size={16} className="text-gray-300 group-hover:text-red-500 transition-colors"/>
-                </div>
-              </button>
-            ))}
-          </div>
         </div>
       )}
 

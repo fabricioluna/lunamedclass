@@ -23,6 +23,18 @@ export const deleteFileByUrl = async (url: string): Promise<void> => {
   }
 };
 
+// Exclusão em massa: diferente de deleteFileByUrl, falha de rede ou de permissão interrompe, senão
+// o registro que aponta para o arquivo seria apagado e o arquivo ficaria órfão no Storage.
+export const deleteFileByUrlOrThrow = async (url: string): Promise<void> => {
+  if (!url.includes('firebasestorage')) return;
+  const { storage, ref, deleteObject } = await loadStorage();
+  try {
+    await deleteObject(ref(storage, url));
+  } catch (error) {
+    if ((error as { code?: string }).code !== 'storage/object-not-found') throw error;
+  }
+};
+
 // Fotos dos roteiros VIP (item 6.26): sobem já comprimidas e são lidas pelo SDK (getBlob), que
 // respeita storage.rules — diferente do link de download, que vale para quem tiver o link.
 export const uploadBlobAt = async (path: string, blob: Blob, contentType: string): Promise<void> => {

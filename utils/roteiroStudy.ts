@@ -11,6 +11,7 @@ export const DEFAULT_ROTEIRO_QUESTION = areaConfig(null).defaultQuestion;
 // "Pelve" e "Roteiro inteiro" terem filas próprias.
 export const roteiroDeckId = (roteiroId: string, sectionId: string | null) =>
   `roteiro_${roteiroId}_${sectionId ?? 'todas'}`;
+export const isRoteiroDeckId = (deckId: string): boolean => deckId.startsWith('roteiro_');
 
 // Cada foto de cada item vira um card (mesma estrutura, outra vista = outro card). Item sem foto
 // fica de fora — o player do Lab sempre mostra uma imagem.

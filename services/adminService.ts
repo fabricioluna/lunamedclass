@@ -1,13 +1,6 @@
 import { firestoreDB } from '../firebase';
-import { collection, doc, getDocs, onSnapshot, query, updateDoc, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { PeriodRequest, periodRequestsQuery, updateUserPeriod, UserProfile } from './authService';
-import { clearQuestions } from './questionsService';
-import { clearOsceStations } from './osceService';
-import { clearLabSimulations } from './labService';
-import { clearOsceAnalytics } from './resultsService';
-import { resetConfigCollections } from './configService';
-
-const periodRequestsCollection = collection(firestoreDB, 'periodRequests');
 
 export const subscribeToPeriodRequests = (onData: (requests: PeriodRequest[]) => void) => {
   return onSnapshot(periodRequestsQuery(), (snap) =>
@@ -24,13 +17,6 @@ export const approvePeriodRequest = async (req: PeriodRequest) => {
 export const rejectPeriodRequest = async (req: PeriodRequest) => {
   if (!req.id) return;
   await updateDoc(doc(firestoreDB, 'periodRequests', req.id), { status: 'rejected' });
-};
-
-const clearPeriodRequests = async () => {
-  const snap = await getDocs(periodRequestsCollection);
-  const batch = writeBatch(firestoreDB);
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
 };
 
 // === BUSCA DE USUÁRIO POR E-MAIL (aba "Usuários" — liberar período extra) ===
@@ -73,18 +59,4 @@ export const listUserEmails = async (): Promise<UserEmailSuggestion[]> => {
     .map((d) => d.data() as UserProfile)
     .filter((u): u is UserProfile & { email: string } => !!u.email)
     .map((u) => ({ email: u.email, displayName: u.displayName }));
-};
-
-// Reset total: mesmo escopo do antigo handleGlobalReset (RTDB) — questões, OSCE, lab,
-// analytics, estrutura base (períodos/disciplinas/flags) e fila de solicitações. Não inclui
-// `materials` nem `quizResults`, que sempre tiveram botões de limpeza separados.
-export const globalDatabaseReset = async () => {
-  await Promise.all([
-    clearQuestions(),
-    clearOsceStations(),
-    clearLabSimulations(),
-    clearOsceAnalytics(),
-    resetConfigCollections(),
-    clearPeriodRequests(),
-  ]);
 };

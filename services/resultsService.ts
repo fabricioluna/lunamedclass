@@ -1,6 +1,6 @@
 import { firestoreDB } from '../firebase';
 import {
-  collection, doc, getDocs, onSnapshot, deleteDoc,
+  collection, doc, onSnapshot, deleteDoc,
   addDoc, query, where, writeBatch, serverTimestamp,
 } from 'firebase/firestore';
 import { QuizResult, AnalyticsResult, FirebaseTimestamp } from '../types';
@@ -10,9 +10,6 @@ const analyticsCollection = collection(firestoreDB, 'osceAnalytics');
 
 const toResult = (d: { id: string; data: () => Record<string, unknown> }): QuizResult =>
   ({ id: d.id, ...(d.data() as Omit<QuizResult, 'id'>) });
-
-const toAnalytics = (d: { id: string; data: () => Record<string, unknown> }): AnalyticsResult =>
-  ({ ...(d.data() as AnalyticsResult), firebaseId: d.id });
 
 // Docs do Firestore não têm a ordenação cronológica implícita das push keys do RTDB — sem
 // isso, a lista "mais recente primeiro" do dashboard do aluno viraria ordem arbitrária.
@@ -53,24 +50,6 @@ export const deleteResults = async (ids: string[]) => {
   await batch.commit();
 };
 
-export const clearAllResults = async () => {
-  const snap = await getDocs(resultsCollection);
-  const batch = writeBatch(firestoreDB);
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
-};
-
 export const saveOsceAnalytics = async (analytics: Omit<AnalyticsResult, 'firebaseId' | 'createdAt'>) => {
   await addDoc(analyticsCollection, { ...analytics, createdAt: serverTimestamp() });
-};
-
-export const subscribeToOsceAnalytics = (onData: (analytics: AnalyticsResult[]) => void) => {
-  return onSnapshot(analyticsCollection, (snap) => onData(snap.docs.map(toAnalytics)));
-};
-
-export const clearOsceAnalytics = async () => {
-  const snap = await getDocs(analyticsCollection);
-  const batch = writeBatch(firestoreDB);
-  snap.docs.forEach((d) => batch.delete(d.ref));
-  await batch.commit();
 };

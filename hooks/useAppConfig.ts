@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { PERIODS } from '../data/periods.ts';
 import { SIMULATIONS } from '../data/disciplines.ts';
-import { Period, SimulationInfo, FeatureFlag, AreaConhecimento, SubareaConhecimento, SimulatorLocks } from '../types.ts';
-import { subscribeToPeriods, subscribeToDisciplines, subscribeToFeatureFlags, subscribeToAreasConhecimento, subscribeToSubareasConhecimento, subscribeToSimulatorAccess } from '../services/configService.ts';
+import { Period, SimulationInfo, AreaConhecimento, SubareaConhecimento } from '../types.ts';
+import { subscribeToPeriods, subscribeToDisciplines, subscribeToAreasConhecimento, subscribeToSubareasConhecimento } from '../services/configService.ts';
 
 export const useAppConfig = () => {
   const [isLoading, setIsLoading] = useState(true);
@@ -11,10 +11,8 @@ export const useAppConfig = () => {
   // ESTADOS GLOBAIS ESTRUTURAIS (Fallback seguro via constants)
   const [periods, setPeriods] = useState<Period[]>(PERIODS);
   const [disciplines, setDisciplines] = useState<SimulationInfo[]>(SIMULATIONS);
-  const [featureFlags, setFeatureFlags] = useState<FeatureFlag[]>([]);
   const [areasConhecimento, setAreasConhecimento] = useState<AreaConhecimento[]>([]);
   const [subareasConhecimento, setSubareasConhecimento] = useState<SubareaConhecimento[]>([]);
-  const [simulatorLocks, setSimulatorLocks] = useState<SimulatorLocks>({});
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -68,27 +66,18 @@ export const useAppConfig = () => {
       }
     );
 
-    // Mesma ressalva de permissão de periods/disciplines: visitante deslogado não lê
-    // config/featureFlags. Sem callback de erro, o SDK do Firestore loga "Uncaught Error in
-    // snapshot listener" sozinho — aqui só engolimos o erro, já que featureFlags vazio já é
-    // o fallback seguro (DisciplineView.checkFlag cai no defaultState quando a flag não existe).
-    const unsubFlags = subscribeToFeatureFlags(setFeatureFlags, () => {});
-
     // config/areasConhecimento tem leitura pública (Etapa 6) — não devia falhar nem pra
     // visitante deslogado, mas mantém o mesmo formato defensivo por consistência.
     const unsubAreas = subscribeToAreasConhecimento(setAreasConhecimento, () => {});
     const unsubSubareas = subscribeToSubareasConhecimento(setSubareasConhecimento, () => {});
-    const unsubSimulatorLocks = subscribeToSimulatorAccess(setSimulatorLocks, () => {});
 
     return () => {
       unsubPeriods();
       unsubDisciplines();
-      unsubFlags();
       unsubAreas();
       unsubSubareas();
-      unsubSimulatorLocks();
     };
   }, []);
 
-  return { isLoading, isOnline, periods, disciplines, featureFlags, areasConhecimento, subareasConhecimento, simulatorLocks };
+  return { isLoading, isOnline, periods, disciplines, areasConhecimento, subareasConhecimento };
 };

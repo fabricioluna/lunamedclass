@@ -9,7 +9,7 @@ import { isFeatureLocked, getFeatureLockState, ALL_UNITS } from '../../../utils/
  * Reflete os módulos descritos no ecossistema Luna MedClass.
  */
 interface AvailableFeature {
-  id: 'quiz' | 'lab_osce' | 'materials' | 'references' | 'ai';
+  id: 'quiz' | 'lab_osce' | 'materials';
   label: string;
 }
 
@@ -28,10 +28,8 @@ interface AdminDisciplinesProps {
 // Constante movida para fora do componente para evitar re-alocação de memória
 const AVAILABLE_FEATURES: AvailableFeature[] = [
   { id: 'quiz', label: 'Teórico' },
-  { id: 'lab_osce', label: 'Prática' },
-  { id: 'materials', label: 'Materiais' },
-  { id: 'references', label: 'Referências' },
-  { id: 'ai', label: 'IA (Paciente)' }
+  { id: 'lab_osce', label: 'OSCE' },
+  { id: 'materials', label: 'Materiais' }
 ];
 
 const AdminDisciplines: React.FC<AdminDisciplinesProps> = ({
@@ -129,8 +127,8 @@ const AdminDisciplines: React.FC<AdminDisciplinesProps> = ({
                           Funcionalidades do Ecossistema
                         </div>
                         {AVAILABLE_FEATURES.map(feature => {
-                          // A funcionalidade de IA (Luna Engine 2.0) é restrita a HM1 e HM2
-                          if (feature.id === 'ai' && !['hm1', 'hm2'].includes(disc.id)) return null;
+                          // OSCE só existe nas Habilidades Médicas.
+                          if (feature.id === 'lab_osce' && disc.category !== 'HABMED') return null;
 
                           // UC não tem unidade: um botão só, escopo global (comportamento de antes).
                           if (isUC) {
