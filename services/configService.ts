@@ -1,17 +1,17 @@
 import { firestoreDB } from '../firebase';
 import { doc, getDoc, setDoc, onSnapshot } from 'firebase/firestore';
-import { Period, SimulationInfo, AreaConhecimento, SubareaConhecimento, AcademicUnit } from '../types';
+import { Period, SimulationInfo, SubareaConhecimento, AcademicUnit } from '../types';
 import { setItemField, removeItemField } from '../utils/configItems';
 import { setFeatureLock } from '../utils/featureLocks';
+import { parseSubareas } from '../utils/classification';
 
 // Coleção "config": docs únicos (config/periods, config/disciplines) —
 // 1 leitura por app em vez de N. Ver PLANO-REESTRUTURACAO.md, item 3.1.
 const periodsDocRef = doc(firestoreDB, 'config', 'periods');
 const disciplinesDocRef = doc(firestoreDB, 'config', 'disciplines');
-// config/areasConhecimento e config/subareasConhecimento têm leitura pública nas Security
-// Rules (Etapa 6) — as demais acima exigem login. Ver firestore.rules.
-const areasConhecimentoDocRef = doc(firestoreDB, 'config', 'areasConhecimento');
+// Leitura pública nas Security Rules. As áreas não ficam no banco: são fixas em utils/classification.ts.
 const subareasConhecimentoDocRef = doc(firestoreDB, 'config', 'subareasConhecimento');
+
 export const subscribeToPeriods = (
   onData: (periods: Period[]) => void,
   onError: () => void
@@ -40,29 +40,14 @@ export const subscribeToDisciplines = (
   );
 };
 
-// Área e Subárea são dois eixos independentes (sem cascata), mas com o mesmo formato
-// { id, label } e o mesmo padrão de leitura/escrita — generalizado aqui em vez de duplicado.
-const subscribeToTagList = <T extends { id: string; label: string }>(
-  docRef: ReturnType<typeof doc>,
-  onData: (items: T[]) => void,
-  onError?: (error: unknown) => void
-) => {
-  return onSnapshot(
-    docRef,
-    (snap) => onData((snap.data()?.items as T[]) || []),
-    (error) => onError?.(error)
-  );
-};
-
-export const subscribeToAreasConhecimento = (
-  onData: (areas: AreaConhecimento[]) => void,
-  onError?: (error: unknown) => void
-) => subscribeToTagList<AreaConhecimento>(areasConhecimentoDocRef, onData, onError);
-
 export const subscribeToSubareasConhecimento = (
   onData: (subareas: SubareaConhecimento[]) => void,
   onError?: (error: unknown) => void
-) => subscribeToTagList<SubareaConhecimento>(subareasConhecimentoDocRef, onData, onError);
+) => onSnapshot(
+  subareasConhecimentoDocRef,
+  (snap) => onData(parseSubareas(snap.data()?.items)),
+  (error) => onError?.(error)
+);
 
 // === ESCRITA (ADMIN) ===
 
@@ -135,51 +120,15 @@ export const setDisciplineFeatureLock = async (
   );
 };
 
-const getTagListArray = async <T extends { id: string; label: string }>(
-  docRef: ReturnType<typeof doc>
-): Promise<T[]> => {
-  const snap = await getDoc(docRef);
-  return (snap.data()?.items as T[]) || [];
+// Sem documento gravado, parte da lista inicial: a primeira edição grava a lista inteira.
+const updateSubareas = async (change: (items: SubareaConhecimento[]) => SubareaConhecimento[]) => {
+  const snap = await getDoc(subareasConhecimentoDocRef);
+  await setDoc(subareasConhecimentoDocRef, { items: change(parseSubareas(snap.data()?.items)) });
 };
 
-const createTagListEntry = async <T extends { id: string; label: string }>(
-  docRef: ReturnType<typeof doc>,
-  idPrefix: string,
-  label: string
-) => {
-  const items = await getTagListArray<T>(docRef);
-  const newItem = { id: `${idPrefix}_${Date.now()}`, label } as T;
-  await setDoc(docRef, { items: [...items, newItem] });
-};
-
-const renameTagListEntry = async <T extends { id: string; label: string }>(
-  docRef: ReturnType<typeof doc>,
-  id: string,
-  label: string
-) => {
-  const items = await getTagListArray<T>(docRef);
-  const updated = items.map((item) => (item.id === id ? { ...item, label } : item));
-  await setDoc(docRef, { items: updated });
-};
-
-const deleteTagListEntry = async <T extends { id: string; label: string }>(
-  docRef: ReturnType<typeof doc>,
-  id: string
-) => {
-  const items = await getTagListArray<T>(docRef);
-  await setDoc(docRef, { items: items.filter((item) => item.id !== id) });
-};
-
-export const createAreaConhecimento = (label: string) =>
-  createTagListEntry<AreaConhecimento>(areasConhecimentoDocRef, 'area', label);
-export const renameAreaConhecimento = (id: string, label: string) =>
-  renameTagListEntry<AreaConhecimento>(areasConhecimentoDocRef, id, label);
-export const deleteAreaConhecimento = (id: string) =>
-  deleteTagListEntry<AreaConhecimento>(areasConhecimentoDocRef, id);
-
-export const createSubareaConhecimento = (label: string) =>
-  createTagListEntry<SubareaConhecimento>(subareasConhecimentoDocRef, 'subarea', label);
+export const createSubareaConhecimento = (areaId: string, label: string) =>
+  updateSubareas((items) => [...items, { id: `subarea_${Date.now()}`, areaId, label }]);
 export const renameSubareaConhecimento = (id: string, label: string) =>
-  renameTagListEntry<SubareaConhecimento>(subareasConhecimentoDocRef, id, label);
+  updateSubareas((items) => setItemField(items, id, 'label', label));
 export const deleteSubareaConhecimento = (id: string) =>
-  deleteTagListEntry<SubareaConhecimento>(subareasConhecimentoDocRef, id);
+  updateSubareas((items) => items.filter((item) => item.id !== id));

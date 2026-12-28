@@ -22,7 +22,8 @@ import AdminOsce from './components/AdminOsce';
 import AdminAiModels from './components/AdminAiModels';
 import AdminThemes from './components/AdminThemes';
 import AdminDisciplines from './components/AdminDisciplines';
-import AdminTagList from './components/AdminTagList';
+import AdminSubareas from './components/AdminSubareas';
+import AdminClassify from './components/AdminClassify';
 import AdminPeriods from './components/AdminPeriods';
 import AdminUserAccess from './components/AdminUserAccess';
 
@@ -33,7 +34,7 @@ interface AdminViewProps {
 }
 
 const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
-  const { periods, disciplines, areasConhecimento, subareasConhecimento } = useData();
+  const { periods, disciplines, subareasConhecimento } = useData();
   const { isAdmin, isLoadingAuth } = useAuth();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('users');
@@ -212,7 +213,6 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
           questions={adminQuestions}
           disciplines={disciplines}
           periods={periods}
-          areasConhecimento={areasConhecimento}
           subareasConhecimento={subareasConhecimento}
           onAddQuestions={async (qs) => {
             await questionsService.addQuestions(qs).catch(console.error);
@@ -256,12 +256,22 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
       )}
 
       {activeTab === 'classification' && (
-        <AdminThemes
-          periods={periods}
-          disciplines={disciplines}
-          onAddTheme={handleAddTheme}
-          onRemoveTheme={handleRemoveTheme}
-        />
+        <>
+          <AdminClassify questions={adminQuestions} disciplines={disciplines} subareas={subareasConhecimento} />
+          <AdminSubareas
+            subareas={subareasConhecimento}
+            questions={adminQuestions}
+            onCreate={configService.createSubareaConhecimento}
+            onRename={configService.renameSubareaConhecimento}
+            onDelete={configService.deleteSubareaConhecimento}
+          />
+          <AdminThemes
+            periods={periods}
+            disciplines={disciplines}
+            onAddTheme={handleAddTheme}
+            onRemoveTheme={handleRemoveTheme}
+          />
+        </>
       )}
 
       {activeTab === 'users' && (
@@ -281,36 +291,6 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
           periods={periods}
           onUpdateIcon={configService.updatePeriodIcon}
           onUpdateCrest={configService.updatePeriodCrest}
-        />
-      )}
-
-      {activeTab === 'classification' && (
-        <AdminTagList
-          title="Áreas de Conhecimento"
-          description="Eixo transversal por assunto (Anatomia, Histologia...) — usado no cadastro de questões e em /simulators"
-          createLabel="+ Nova Área"
-          promptLabel="Nome da Área de Conhecimento (ex: Anatomia):"
-          emptyMessage="Nenhuma Área de Conhecimento cadastrada ainda."
-          deleteConfirmMessage={(label) => `Apagar a área "${label}"? Questões já marcadas com ela mantêm o vínculo, mas o filtro deixa de aparecer em /simulators.`}
-          items={areasConhecimento}
-          onCreate={configService.createAreaConhecimento}
-          onRename={configService.renameAreaConhecimento}
-          onDelete={configService.deleteAreaConhecimento}
-        />
-      )}
-
-      {activeTab === 'classification' && (
-        <AdminTagList
-          title="Subáreas de Conhecimento"
-          description="Eixo transversal mais específico (Sistema Reprodutor Feminino...) — independente da Área, combina com qualquer uma"
-          createLabel="+ Nova Subárea"
-          promptLabel="Nome da Subárea de Conhecimento (ex: Sistema Reprodutor Feminino):"
-          emptyMessage="Nenhuma Subárea de Conhecimento cadastrada ainda."
-          deleteConfirmMessage={(label) => `Apagar a subárea "${label}"? Questões já marcadas com ela mantêm o vínculo, mas o filtro deixa de aparecer em /simulators.`}
-          items={subareasConhecimento}
-          onCreate={configService.createSubareaConhecimento}
-          onRename={configService.renameSubareaConhecimento}
-          onDelete={configService.deleteSubareaConhecimento}
         />
       )}
     </div>

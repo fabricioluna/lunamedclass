@@ -1,8 +1,9 @@
 import { useState, useEffect } from 'react';
 import { PERIODS } from '../data/periods.ts';
 import { SIMULATIONS } from '../data/disciplines.ts';
-import { Period, SimulationInfo, AreaConhecimento, SubareaConhecimento } from '../types.ts';
-import { subscribeToPeriods, subscribeToDisciplines, subscribeToAreasConhecimento, subscribeToSubareasConhecimento } from '../services/configService.ts';
+import { Period, SimulationInfo, SubareaConhecimento } from '../types.ts';
+import { AREAS_CONHECIMENTO, DEFAULT_SUBAREAS } from '../utils/classification.ts';
+import { subscribeToPeriods, subscribeToDisciplines, subscribeToSubareasConhecimento } from '../services/configService.ts';
 
 export const useAppConfig = () => {
   const [isLoading, setIsLoading] = useState(true);
@@ -11,8 +12,7 @@ export const useAppConfig = () => {
   // ESTADOS GLOBAIS ESTRUTURAIS (Fallback seguro via constants)
   const [periods, setPeriods] = useState<Period[]>(PERIODS);
   const [disciplines, setDisciplines] = useState<SimulationInfo[]>(SIMULATIONS);
-  const [areasConhecimento, setAreasConhecimento] = useState<AreaConhecimento[]>([]);
-  const [subareasConhecimento, setSubareasConhecimento] = useState<SubareaConhecimento[]>([]);
+  const [subareasConhecimento, setSubareasConhecimento] = useState<SubareaConhecimento[]>([...DEFAULT_SUBAREAS]);
 
   useEffect(() => {
     const handleOnline = () => setIsOnline(true);
@@ -66,18 +66,16 @@ export const useAppConfig = () => {
       }
     );
 
-    // config/areasConhecimento tem leitura pública (Etapa 6) — não devia falhar nem pra
+    // config/subareasConhecimento tem leitura pública (Etapa 6) — não devia falhar nem pra
     // visitante deslogado, mas mantém o mesmo formato defensivo por consistência.
-    const unsubAreas = subscribeToAreasConhecimento(setAreasConhecimento, () => {});
     const unsubSubareas = subscribeToSubareasConhecimento(setSubareasConhecimento, () => {});
 
     return () => {
       unsubPeriods();
       unsubDisciplines();
-      unsubAreas();
       unsubSubareas();
     };
   }, []);
 
-  return { isLoading, isOnline, periods, disciplines, areasConhecimento, subareasConhecimento };
+  return { isLoading, isOnline, periods, disciplines, areasConhecimento: AREAS_CONHECIMENTO, subareasConhecimento };
 };
