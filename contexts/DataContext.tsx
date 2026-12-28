@@ -12,7 +12,7 @@ interface DataContextType {
   isOnline: boolean;
   periods: Period[];
   disciplines: SimulationInfo[];
-  areasConhecimento: AreaConhecimento[];
+  areasConhecimento: readonly AreaConhecimento[];
   subareasConhecimento: SubareaConhecimento[];
 }
 

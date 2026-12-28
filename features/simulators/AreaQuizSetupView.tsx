@@ -13,7 +13,7 @@ interface AreaQuizSetupViewProps {
 // Setup do simulado de revisão cross-disciplina por Área de Conhecimento (Etapa 6) — reaproveita
 // o mecanismo de embaralhar/cortar quantidade de QuizSetupView, mas filtra por
 // `areaConhecimentoId` em vez de disciplina+unidade, então o banco cruza várias disciplinas.
-// Subárea é um segundo filtro opcional, independente da Área (sem cascata) — só mostra as
+// Subárea é um segundo filtro opcional, dentro da área: só mostra as
 // subáreas que de fato têm questão dentro dessa área, pra não levar a um resultado vazio.
 const AreaQuizSetupView: React.FC<AreaQuizSetupViewProps> = ({ areaId, areaLabel, onBack, onStart }) => {
   const { subareasConhecimento } = useData();

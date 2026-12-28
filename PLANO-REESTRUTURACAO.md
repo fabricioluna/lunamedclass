@@ -2828,11 +2828,20 @@ Plano completo no Claude Doc "Luna MedClass: plano de reorganização". Etapas: 
   - RPG Guiado: 21 estações arquivadas no banco, sem rota. `GuidedRpgView` fica no código para poder voltar.
   - Motores antigos `rpg`/`ai` removidos da tela. `/api/chat` e as funções dele em `aiService` ainda existem, sem uso.
   - Links antigos (`/lab`, `/referencias`, `/osce/configurar/*`, `/simulators/:tipo`) redirecionam.
-- **Etapa 3 (2026-12-28, publicar só com o ok do usuário):** o nome passa a ser **LunaMed** (o endereço do site não muda).
+- **Etapa 3 (publicada em 2026-12-28, PR #28):** o nome passa a ser **LunaMed** (o endereço do site não muda).
   - `/` virou a entrada pública com as duas portas; a escolha de período foi para `/fms`; `/vip` é a vitrine pública.
   - Congressos e teste de especialidade passam a exigir login e VIP (só na tela: o conteúdo é estático, vai no JavaScript).
   - Quem se cadastra pela porta VIP não informa período. Ao entrar em `/fms`, o app pede (não conta como troca).
   - `public/logo.png` é uma adaptação provisória do logo antigo.
+- **Etapa 4 (2026-12-28, publicar só com o ok do usuário):** classificação única. **Substitui os dois eixos
+  independentes do item 6.1.**
+  - 8 áreas fixas (`utils/classification.ts`, aprovadas pelo usuário) e subáreas que pertencem a uma área. A área da
+    questão é sempre derivada da subárea. A lista inicial fica no código; a primeira edição no admin grava a lista
+    inteira em `config/subareasConhecimento`. `config/areasConhecimento` ficou sem uso (nunca existiu em produção).
+  - Continua opcional ao cadastrar (decisão do usuário no 6.1); o que entra sem classificação aparece em
+    Admin → Classificação.
+  - Questões existentes: `/api/classificar` (só admin) sugere em lotes de 25; nada é gravado sem o admin conferir.
+  - Etiqueta de sistema do corpo e desempenho do aluno por área ficaram para a Etapa 5.
 - **Depois que o Lab for apagado:** remover `labService`, `labErase`, `AdminLabErase`, o 3D (`AnatomyViewer`,
   `anatomyMarkers`, `three`) e as regras de `labSimulations`, `anatomyModels`, `lab_images` e `lab_models`.
 

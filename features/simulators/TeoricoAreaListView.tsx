@@ -5,8 +5,7 @@ import { useData } from '../../contexts/DataContext';
 
 // Nível 2 da navegação de Simuladores: dentro do tipo "Simulado Teórico" (escolhido em
 // /simulators), lista as Áreas de Conhecimento pra revisão cross-disciplina. Pública (sem
-// login) por design: a lista de áreas vem de config/areasConhecimento, que tem leitura pública
-// nas Security Rules. Escolher uma área e praticar de verdade exige login, igual o resto do
+// login) por design: a lista de áreas é fixa (utils/classification.ts). Escolher uma área e praticar de verdade exige login, igual o resto do
 // app (ProtectedRoute cuida disso nas rotas /simulators/teorico/:areaId*).
 const TeoricoAreaListView: React.FC = () => {
   const navigate = useNavigate();

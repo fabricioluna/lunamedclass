@@ -1,13 +1,14 @@
 import React, { useState, useMemo } from 'react';
-import { Question, SimulationInfo, AcademicUnit, AreaConhecimento, SubareaConhecimento, Period } from '../../../types';
+import { Question, SimulationInfo, AcademicUnit, SubareaConhecimento, Period } from '../../../types';
 import { Trash2, Edit3, X } from 'lucide-react';
+import { classificationFields, classificationLabel, isClassified } from '../../../utils/classification';
+import SubareaSelect from './SubareaSelect';
 import { parseResilientCSV } from '../../../utils/csvHelper'; // <-- Importação do Parser CSV
 
 interface AdminQuestionsProps {
   questions: Question[];
   disciplines: SimulationInfo[];
   periods: Period[];
-  areasConhecimento: AreaConhecimento[];
   subareasConhecimento: SubareaConhecimento[];
   onAddQuestions: (qs: Question[]) => void;
   onUpdateQuestion: (q: Question) => void;
@@ -20,7 +21,6 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
   questions,
   disciplines,
   periods,
-  areasConhecimento,
   subareasConhecimento,
   onAddQuestions,
   onUpdateQuestion,
@@ -33,6 +33,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
   const [unitFilter, setUnitFilter] = useState<AcademicUnit | ''>('');
   const [themeFilter, setThemeFilter] = useState('');
   const [quizFilter, setQuizFilter] = useState('');
+  const [onlyUnclassified, setOnlyUnclassified] = useState(false);
 
   // ESTADOS DE IMPORTAÇÃO CSV (Refatorado)
   const [qPeriod, setQPeriod] = useState('');
@@ -41,6 +42,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
   const [qUnit, setQUnit] = useState<AcademicUnit>('N1');
   const [qTitle, setQTitle] = useState('');
   const [qAuthor, setQAuthor] = useState('');
+  const [qSubarea, setQSubarea] = useState('');
   const [qFile, setQFile] = useState<File | null>(null);
 
   const filteredDisciplinesForImport = useMemo(() => {
@@ -55,8 +57,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
   
   const [mqDiscipline, setMqDiscipline] = useState('');
   const [mqTheme, setMqTheme] = useState('');
-  const [mqAreaConhecimento, setMqAreaConhecimento] = useState('');
-  const [mqSubareaConhecimento, setMqSubareaConhecimento] = useState('');
+  const [mqSubarea, setMqSubarea] = useState('');
   const [mqUnit, setMqUnit] = useState<AcademicUnit>('N1');
   const [mqQuizTitle, setMqQuizTitle] = useState('');
   const [mqText, setMqText] = useState('');
@@ -137,6 +138,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
             disciplineId: qDiscipline,
             unit: targetUnit,
             theme: qTheme,
+            ...classificationFields(subareasConhecimento, qSubarea),
             q: pergunta,
             options: opts,
             answer: answerIdx,
@@ -172,8 +174,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
     setEditingQId('');
     setMqDiscipline(discFilter || '');
     setMqTheme(themeFilter || '');
-    setMqAreaConhecimento('');
-    setMqSubareaConhecimento('');
+    setMqSubarea('');
     setMqUnit(unitFilter || 'N1');
     setMqQuizTitle(quizFilter || '');
     setMqText('');
@@ -188,8 +189,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
     setEditingQId(q.id);
     setMqDiscipline(q.disciplineId);
     setMqTheme(q.theme);
-    setMqAreaConhecimento(q.areaConhecimentoId || '');
-    setMqSubareaConhecimento(q.subareaConhecimentoId || '');
+    setMqSubarea(isClassified(q, subareasConhecimento) ? q.subareaConhecimentoId! : '');
     setMqUnit(q.unit || 'N1');
     setMqQuizTitle(q.quizTitle || '');
     setMqText(q.q);
@@ -229,8 +229,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
           options: mqOptions,
           answer: mqAnswer,
           explanation: mqExplanation,
-          ...(mqAreaConhecimento ? { areaConhecimentoId: mqAreaConhecimento } : {}),
-          ...(mqSubareaConhecimento ? { subareaConhecimentoId: mqSubareaConhecimento } : {}),
+          ...classificationFields(subareasConhecimento, mqSubarea),
         });
         alert("Questão atualizada com sucesso!");
       }
@@ -239,8 +238,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
         id: `q_manual_${Date.now()}`,
         disciplineId: mqDiscipline,
         theme: mqTheme,
-        ...(mqAreaConhecimento ? { areaConhecimentoId: mqAreaConhecimento } : {}),
-        ...(mqSubareaConhecimento ? { subareaConhecimentoId: mqSubareaConhecimento } : {}),
+        ...classificationFields(subareasConhecimento, mqSubarea),
         unit: targetUnit,
         quizTitle: mqQuizTitle,
         q: mqText,
@@ -263,9 +261,10 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
       const matchUnit = !unitFilter || (q.unit || 'N1') === unitFilter;
       const matchTheme = !themeFilter || q.theme === themeFilter;
       const matchQuiz = !quizFilter || q.quizTitle === quizFilter;
-      return matchDisc && matchUnit && matchTheme && matchQuiz;
+      const matchClass = !onlyUnclassified || !isClassified(q, subareasConhecimento);
+      return matchDisc && matchUnit && matchTheme && matchQuiz && matchClass;
     });
-  }, [questions, discFilter, unitFilter, themeFilter, quizFilter]);
+  }, [questions, discFilter, unitFilter, themeFilter, quizFilter, onlyUnclassified, subareasConhecimento]);
 
   return (
     <>
@@ -295,6 +294,8 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
               <option value="">Tema...</option>
               {qDiscipline && disciplines.find(d => d.id === qDiscipline)?.themes?.map(t => <option key={t} value={t}>{t}</option>)}
             </select>
+
+            <SubareaSelect value={qSubarea} onChange={setQSubarea} subareas={subareasConhecimento} emptyLabel="Área e subárea: classificar depois" label="Área e subárea das questões importadas" className="w-full p-4 bg-gray-50 rounded-xl font-bold text-sm outline-none border-2 border-transparent focus:border-[#003366]" />
 
             <input type="text" placeholder="Nome do Simulado (Ex: P1 Cárdio Fafá)" value={qTitle} onChange={e => setQTitle(e.target.value)} maxLength={50} className="w-full p-4 bg-gray-50 rounded-xl font-bold text-sm outline-none border-2 border-transparent focus:border-[#003366]" required />
             <input type="text" placeholder="Autor (opcional)" value={qAuthor} onChange={e => setQAuthor(e.target.value)} maxLength={30} className="w-full p-4 bg-gray-50 rounded-xl font-bold text-sm outline-none border-2 border-transparent focus:border-[#003366]" />
@@ -335,7 +336,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
               </div>
               
               <div className="flex flex-wrap gap-2 items-center">
-                  <select value={discFilter} onChange={e => { setDiscFilter(e.target.value); setUnitFilter(''); setThemeFilter(''); setQuizFilter(''); }} className="p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
+                  <select value={discFilter} onChange={e => { setDiscFilter(e.target.value); setUnitFilter(''); setThemeFilter(''); setQuizFilter(''); }} className="max-w-full p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
                     <option value="">Todas Disciplinas</option>
                     {disciplines.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
                   </select>
@@ -358,6 +359,11 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
                     <option value="">Todos os Simulados</option>
                     {uniqueQuizzes.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
+
+                  <label className="flex items-center gap-2 p-3 text-[10px] font-black uppercase text-[#003366] cursor-pointer">
+                    <input type="checkbox" checked={onlyUnclassified} onChange={e => setOnlyUnclassified(e.target.checked)} className="accent-[#003366]" />
+                    Sem classificação
+                  </label>
 
                   {quizFilter && (
                     <button
@@ -387,6 +393,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
                         {/* MOSTRA A UNIDADE NA LISTAGEM */}
                         <span className="text-[8px] font-black uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-[#003366]">{q.unit || 'N1'}</span>
                         <span className="text-[8px] font-black uppercase tracking-widest bg-white px-2 py-0.5 rounded border text-[#D4A017]">{q.theme}</span>
+                        {isClassified(q, subareasConhecimento) && <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 text-emerald-800">{classificationLabel(q, subareasConhecimento)}</span>}
                         {q.quizTitle && <span className="text-[8px] font-black uppercase tracking-widest bg-blue-50 px-2 py-0.5 rounded border border-blue-200 text-blue-800">📄 {q.quizTitle}</span>}
                     </div>
                   </div>
@@ -451,19 +458,8 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
                  </div>
 
                  <div>
-                   <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Área de Conhecimento (opcional)</label>
-                   <select value={mqAreaConhecimento} onChange={e => setMqAreaConhecimento(e.target.value)} className="w-full p-4 bg-gray-50 rounded-xl font-bold text-sm border focus:border-[#003366] outline-none">
-                     <option value="">Selecione...</option>
-                     {areasConhecimento.map(a => <option key={a.id} value={a.id}>{a.label}</option>)}
-                   </select>
-                 </div>
-
-                 <div>
-                   <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Subárea de Conhecimento (opcional)</label>
-                   <select value={mqSubareaConhecimento} onChange={e => setMqSubareaConhecimento(e.target.value)} className="w-full p-4 bg-gray-50 rounded-xl font-bold text-sm border focus:border-[#003366] outline-none">
-                     <option value="">Selecione...</option>
-                     {subareasConhecimento.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-                   </select>
+                   <label className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-1 block">Área e subárea</label>
+                   <SubareaSelect value={mqSubarea} onChange={setMqSubarea} subareas={subareasConhecimento} emptyLabel="Classificar depois" label="Área e subárea da questão" className="w-full p-4 bg-gray-50 rounded-xl font-bold text-sm border focus:border-[#003366] outline-none" />
                  </div>
                </div>
 

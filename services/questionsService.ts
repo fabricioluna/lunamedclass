@@ -5,6 +5,8 @@ import {
 } from 'firebase/firestore';
 import { Question } from '../types';
 
+const MAX_BATCH_WRITES = 400;
+
 const questionsCollection = collection(firestoreDB, 'questions');
 
 // scripts/migrate-rtdb-to-firestore.mjs usou o `id` original como ID do próprio documento e
@@ -33,6 +35,17 @@ export const addQuestions = async (questions: Question[]) => {
 export const updateQuestion = async (question: Question) => {
   if (!question.firebaseId) return;
   await setDoc(doc(firestoreDB, 'questions', question.firebaseId), question);
+};
+
+// Grava só os dois campos da classificação: não regrava o resto da questão, que pode ter mudado.
+export const saveClassifications = async (
+  entries: { firebaseId: string; areaConhecimentoId: string; subareaConhecimentoId: string }[]
+) => {
+  for (let i = 0; i < entries.length; i += MAX_BATCH_WRITES) {
+    const batch = writeBatch(firestoreDB);
+    entries.slice(i, i + MAX_BATCH_WRITES).forEach(({ firebaseId, ...fields }) => batch.update(doc(firestoreDB, 'questions', firebaseId), fields));
+    await batch.commit();
+  }
 };
 
 export const removeQuestion = async (firebaseId: string) => {
