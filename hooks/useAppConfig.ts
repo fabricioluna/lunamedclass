@@ -5,7 +5,9 @@ import { Period, SimulationInfo, SubareaConhecimento } from '../types.ts';
 import { AREAS_CONHECIMENTO, DEFAULT_SUBAREAS } from '../utils/classification.ts';
 import { subscribeToPeriods, subscribeToDisciplines, subscribeToSubareasConhecimento } from '../services/configService.ts';
 
-export const useAppConfig = () => {
+// `uid`: visitante não pode ler config/periods e a escuta dele é negada. Sem refazer a leitura
+// quando alguém entra na conta, a lista de reserva do código ficava valendo até recarregar a página.
+export const useAppConfig = (uid: string | null) => {
   const [isLoading, setIsLoading] = useState(true);
   const [isOnline, setIsOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
 
@@ -75,7 +77,7 @@ export const useAppConfig = () => {
       unsubDisciplines();
       unsubSubareas();
     };
-  }, []);
+  }, [uid]);
 
   return { isLoading, isOnline, periods, disciplines, areasConhecimento: AREAS_CONHECIMENTO, subareasConhecimento };
 };

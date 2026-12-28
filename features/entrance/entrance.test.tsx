@@ -31,11 +31,11 @@ describe('entrada', () => {
 });
 
 describe('vitrine VIP', () => {
-  it('mostra cadeado para quem não assina e banco de questões sem link', () => {
+  it('mostra cadeado em tudo para quem não assina', () => {
     auth.current = student();
     show(<VipHubView />);
-    expect(screen.getAllByText('VIP')).toHaveLength(4);
-    expect(screen.queryByRole('link', { name: /Banco de questões/ })).toBeNull();
+    expect(screen.getAllByText('VIP')).toHaveLength(5);
+    expect(screen.getByRole('link', { name: /Banco de questões/ })).toHaveAttribute('href', '/vip/questoes');
     expect(screen.getByText(/ainda não é VIP/)).toBeInTheDocument();
   });
 

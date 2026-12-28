@@ -244,8 +244,8 @@ const AdminMaterials: React.FC<AdminMaterialsProps> = ({ disciplines }) => {
                 Apagar {discFilterMat ? 'da Seleção' : 'Tudo'} (INCLUI ARQUIVOS) 🗑️
               </button>
             </div>
-            <div className="flex flex-wrap gap-2">
-                <select value={discFilterMat} onChange={e => { setDiscFilterMat(e.target.value); setUnitFilterMat(''); setThemeFilterMat(''); }} className="p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
+            <div className="flex flex-wrap gap-2 max-w-full">
+                <select value={discFilterMat} onChange={e => { setDiscFilterMat(e.target.value); setUnitFilterMat(''); setThemeFilterMat(''); }} className="max-w-full p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
                   <option value="">Todas Disciplinas</option>
                   {disciplines.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
                 </select>
@@ -261,7 +261,7 @@ const AdminMaterials: React.FC<AdminMaterialsProps> = ({ disciplines }) => {
 
                 {/* FILTRO POR TEMA (só quando a disciplina selecionada tem temas cadastrados) */}
                 {discFilterMat && (disciplines.find(d => d.id === discFilterMat)?.themes?.length ?? 0) > 0 && (
-                  <select value={themeFilterMat} onChange={e => setThemeFilterMat(e.target.value)} className="p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
+                  <select value={themeFilterMat} onChange={e => setThemeFilterMat(e.target.value)} className="max-w-full p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
                     <option value="">Todos os Temas</option>
                     {disciplines.find(d => d.id === discFilterMat)?.themes?.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>

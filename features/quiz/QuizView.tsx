@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import InteractiveQuiz, { QuizProgressState } from '../../components/InteractiveQuiz';
 import { Question, SimulationInfo, QuizDetail, AcademicUnit } from '../../types';
 import { buildAttemptKey, fetchQuizAttempt, startQuizAttempt, recordQuizAnswer, clearQuizAttempt } from '../../services/quizProgressService';
+import { isFeatureLocked } from '../../utils/featureLocks';
 import { resolveResumeIndex, resolveQuizTitle } from '../../utils/quizAttempt';
 
 // ============================================================================
@@ -31,10 +33,9 @@ interface PerformanceAdvice {
   strong: string;
   weak: string;
   isPerfect: boolean;
-  recommendation: string;
 }
 
-const StudyAdvicePanel = ({ advice }: { advice: PerformanceAdvice | null }) => {
+const StudyAdvicePanel = ({ advice, children }: { advice: PerformanceAdvice | null; children?: ReactNode }) => {
   if (!advice) return null;
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -47,17 +48,15 @@ const StudyAdvicePanel = ({ advice }: { advice: PerformanceAdvice | null }) => {
         <p className="text-xs text-green-700 font-medium leading-relaxed">Parabéns! Você demonstrou domínio sólido neste eixo. Mantenha revisões periódicas para fixação.</p>
       </div>
 
-      <div className="bg-orange-50 p-8 rounded-[2.5rem] border-2 border-orange-100 flex flex-col h-full">
+      {!advice.isPerfect && <div className="bg-orange-50 p-8 rounded-[2.5rem] border-2 border-orange-100 flex flex-col h-full">
         <div className="flex items-center gap-3 mb-4">
           <span className="text-2xl">📚</span>
           <h4 className="text-xs font-black uppercase text-orange-800 tracking-widest">Sugestão de Estudo</h4>
         </div>
         <p className="text-xl font-black text-orange-900 mb-2">{advice.weak}</p>
-        <div className="p-4 bg-white/60 rounded-2xl border border-orange-200 mt-auto">
-          <p className="text-[9px] font-black text-orange-400 uppercase tracking-widest mb-1">Dica de Monitoria</p>
-          <p className="text-xs text-orange-800 font-bold leading-tight">Recomendamos revisar os tópicos deste eixo em:<br/><span className="italic font-medium text-orange-700">"{advice.recommendation}"</span></p>
-        </div>
-      </div>
+        <p className="text-xs text-orange-800 font-medium leading-relaxed">Foi o tema com menos acertos neste simulado.</p>
+        {children}
+      </div>}
     </div>
   );
 };
@@ -218,6 +217,7 @@ const QuizView: React.FC<QuizViewProps> = ({ questions, discipline, unit = 'N1',
     lastQuestionTimeRef.current = now;
 
     const quizName = resolveQuizTitle(activeQuestions);
+    const question = activeQuestions.find(q => q.id === questionId);
 
     onSaveResult(
       isCorrect ? 1 : 0,
@@ -225,7 +225,11 @@ const QuizView: React.FC<QuizViewProps> = ({ questions, discipline, unit = 'N1',
       quizName,
       'teorico',
       timeSpentSecs,
-      [{ questionId, isCorrect, theme, sessionId } as QuizDetail]
+      [{
+        questionId, isCorrect, theme, sessionId,
+        ...(question?.areaConhecimentoId ? { areaId: question.areaConhecimentoId } : {}),
+        ...(question?.subareaConhecimentoId ? { subareaId: question.subareaConhecimentoId } : {}),
+      }]
     );
 
     if (userId) {
@@ -310,10 +314,10 @@ const QuizView: React.FC<QuizViewProps> = ({ questions, discipline, unit = 'N1',
       strong: sorted[0].theme,
       weak: sorted[sorted.length - 1].theme,
       isPerfect: finalScore === activeQuestions.length,
-      recommendation: discipline.references?.[0]?.title || "Material Base da Disciplina"
     };
   };
 
+  const advice = isFinished ? getPerformanceAdvice() : null;
   const wrongCount = activeQuestions.filter(q => userAnswers[q.id] !== q.answer).length;
 
   return (
@@ -345,7 +349,18 @@ const QuizView: React.FC<QuizViewProps> = ({ questions, discipline, unit = 'N1',
       ) : (
         <div className="space-y-8 animate-in zoom-in duration-500 pb-20">
           <ScoreDashboard finalScore={finalScore} total={activeQuestions.length} />
-          <StudyAdvicePanel advice={getPerformanceAdvice()} />
+          <StudyAdvicePanel advice={advice}>
+            {advice && discipline.periodId && (
+              <div className="mt-4 flex flex-wrap gap-2">
+                {!isFeatureLocked(discipline.lockedFeatures ?? [], 'materials', unit) && (
+                  <Link to={`/disciplina/${discipline.id}/materiais?unit=${unit}`} className="px-4 py-3 rounded-xl bg-white border border-orange-200 text-xs font-bold text-orange-900 hover:border-orange-400">Ver materiais da disciplina</Link>
+                )}
+                {discipline.category === 'HABMED' && !isFeatureLocked(discipline.lockedFeatures ?? [], 'lab_osce', unit) && (
+                  <Link to={`/disciplina/${discipline.id}/osce?unit=${unit}&tema=${encodeURIComponent(advice.weak)}`} className="px-4 py-3 rounded-xl bg-white border border-orange-200 text-xs font-bold text-orange-900 hover:border-orange-400">Treinar no OSCE</Link>
+                )}
+              </div>
+            )}
+          </StudyAdvicePanel>
           <ThemeStatsList stats={themeStats} />
           <QuizActionButtons 
             onBack={onBack} 

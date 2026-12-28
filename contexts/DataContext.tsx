@@ -1,5 +1,6 @@
 import React, { createContext, useContext, ReactNode } from 'react';
 import { useAppConfig } from '../hooks/useAppConfig.ts';
+import { useAuth } from './AuthContext.tsx';
 import { SimulationInfo, Period, AreaConhecimento, SubareaConhecimento } from '../types.ts';
 
 // Dados estruturais globais (períodos, disciplinas, áreas de conhecimento) —
@@ -19,7 +20,8 @@ interface DataContextType {
 const DataContext = createContext<DataContextType | undefined>(undefined);
 
 export const DataProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const data = useAppConfig();
+  const { currentUser } = useAuth();
+  const data = useAppConfig(currentUser?.uid ?? null);
   return <DataContext.Provider value={data}>{children}</DataContext.Provider>;
 };
 

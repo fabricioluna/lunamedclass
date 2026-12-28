@@ -21,7 +21,8 @@ export class LlmConfigError extends Error {}
 
 // checkpoint = preceptor acompanhando em tempo real: mesmo modelo do preceptor, resposta curta.
 // classify = sugestão de área/subárea das questões, em lotes (só admin).
-export type LlmRole = AiRole | 'checkpoint' | 'classify';
+// draft = rascunho de questões do banco VIP (só admin): texto longo, com raciocínio clínico.
+export type LlmRole = AiRole | 'checkpoint' | 'classify' | 'draft';
 
 interface Options {
   modelId: string;
@@ -31,8 +32,8 @@ interface Options {
 }
 
 // Falas: respostas curtas e rápidas. Preceptor: espaço para raciocinar e escrever o feedback.
-const MAX_TOKENS: Record<LlmRole, number> = { patient: 2000, checkpoint: 4000, preceptor: 8000, feedback: 8000, classify: 8000 };
-const EFFORT: Record<LlmRole, 'low' | 'medium'> = { patient: 'low', checkpoint: 'low', preceptor: 'medium', feedback: 'medium', classify: 'low' };
+const MAX_TOKENS: Record<LlmRole, number> = { patient: 2000, checkpoint: 4000, preceptor: 8000, feedback: 8000, classify: 8000, draft: 16000 };
+const EFFORT: Record<LlmRole, 'low' | 'medium'> = { patient: 'low', checkpoint: 'low', preceptor: 'medium', feedback: 'medium', classify: 'low', draft: 'medium' };
 
 let anthropicClient: Anthropic | null = null;
 

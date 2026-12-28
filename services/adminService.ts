@@ -1,5 +1,5 @@
 import { firestoreDB } from '../firebase';
-import { collection, doc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, onSnapshot, query, updateDoc, where } from 'firebase/firestore';
 import { PeriodRequest, periodRequestsQuery, updateUserPeriod, UserProfile } from './authService';
 
 export const subscribeToPeriodRequests = (onData: (requests: PeriodRequest[]) => void) => {
@@ -59,4 +59,13 @@ export const listUserEmails = async (): Promise<UserEmailSuggestion[]> => {
     .map((d) => d.data() as UserProfile)
     .filter((u): u is UserProfile & { email: string } => !!u.email)
     .map((u) => ({ email: u.email, displayName: u.displayName }));
+};
+
+// Nome para exibir de alguns usuários (poucos ids por vez, lidos um a um).
+export const fetchUserLabels = async (uids: string[]): Promise<Record<string, string>> => {
+  const snaps = await Promise.all(uids.map((uid) => getDoc(doc(usersCollection, uid))));
+  return Object.fromEntries(snaps.map((snap, i) => {
+    const profile = snap.data() as UserProfile | undefined;
+    return [uids[i], profile?.displayName || profile?.email || 'Usuário sem nome'];
+  }));
 };

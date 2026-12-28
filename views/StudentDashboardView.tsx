@@ -5,6 +5,11 @@ import { fetchAllFlashcardProgressDocs } from '../services/flashcardsService';
 import { getDeckMastery, type SrsCardState } from '../utils/srs';
 import { isRoteiroDeckId } from '../utils/roteiroStudy';
 import { QuizResult } from '../types';
+import { useData } from '../contexts/DataContext';
+import { answersFromResults, performanceByArea } from '../utils/areaPerformance';
+import { isGradeResult, RESULT_TYPE_LABELS } from '../utils/resultsPolicy';
+import AreaPerformanceList from '../components/AreaPerformanceList';
+import { Link } from 'react-router-dom';
 import { BrainCircuit, ChevronLeft, Zap, Star, TrendingUp, TrendingDown, CheckCircle, XCircle, Brain } from 'lucide-react';
 
 interface StudentDashboardProps {
@@ -20,6 +25,7 @@ interface FlashcardOverview {
 
 const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
   const { userProfile, currentUser } = useAuth();
+  const { subareasConhecimento } = useData();
   const [results, setResults] = useState<QuizResult[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [flashcardOverview, setFlashcardOverview] = useState<FlashcardOverview | null>(null);
@@ -92,16 +98,17 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
 
   let totalCorrect = 0;
   let totalQuestions = 0;
-  results.forEach(r => {
+  results.filter(r => !isGradeResult(r.type)).forEach(r => {
     totalCorrect += (r.score || 0);
     totalQuestions += (r.total || 0);
   });
+  const areaPerformance = performanceByArea(answersFromResults(results), subareasConhecimento);
   
   const avgScore = totalSimulations > 0 
     ? (results.reduce((acc, curr) => acc + (curr.score / curr.total) * 10, 0) / totalSimulations).toFixed(1) 
     : '0.0';
 
-  const totalXP = results.reduce((acc, curr) => acc + ((curr.score || 0) * 50), 0);
+  const totalXP = Math.round(results.reduce((acc, curr) => acc + ((curr.score || 0) * 50), 0));
   const userLevel = Math.floor(totalXP / 1000) + 1;
 
   // Processamento Analítico: Identificar Domínio vs Lacunas Críticas
@@ -245,6 +252,19 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
         </div>
       )}
 
+      <section className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm mb-8">
+        <h3 className="text-lg font-black text-[#003366]">Desempenho por área</h3>
+        <p className="mt-1 text-sm text-gray-600">
+          {areaPerformance.length > 0
+            ? 'Somando os simulados de todas as disciplinas, com as áreas mais fracas primeiro.'
+            : 'Aparece aqui quando você responder questões já classificadas por área. Respostas antigas não entram.'}
+        </p>
+        <AreaPerformanceList
+          rows={areaPerformance}
+          renderAction={(area) => <Link to={`/simulators/teorico/${area.id}`} className="shrink-0 px-3 py-2 -my-2 text-xs font-black text-[#8a6500] hover:text-[#003366]">Treinar esta área</Link>}
+        />
+      </section>
+
       <h3 className="text-sm font-black text-[#003366] uppercase tracking-widest mb-6 border-b border-gray-200 pb-2">Histórico de Simulados</h3>
       
       {results.length === 0 ? (
@@ -262,7 +282,7 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className={`text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md ${r.type && String(r.type).includes('osce') ? 'bg-green-100 text-green-700' : 'bg-blue-100 text-blue-700'}`}>
-                      {r.type || 'Simulado'}
+                      {RESULT_TYPE_LABELS[r.type ?? 'teorico'] ?? 'Simulado'}
                     </span>
                     <span className="text-xs font-bold text-gray-400">{r.date}</span>
                   </div>

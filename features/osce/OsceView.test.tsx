@@ -1,10 +1,13 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import OsceView from './OsceView';
 import { parseOsceImport } from '../../utils/osceImport';
 import type { StaticOsceStation } from '../../types';
+
+vi.mock('../../contexts/AuthContext', () => ({ useAuth: () => ({ currentUser: { uid: 'u' } }) }));
+vi.mock('../../services/reportsService', () => ({ sendReport: vi.fn(), DuplicateReportError: class extends Error {} }));
 
 // Usa o conteúdo real das estações (conteudo/osce-hm1-n1) para garantir que o player roda o
 // formato de autoria do item 6.17 de ponta a ponta — inclusive passo repetido.

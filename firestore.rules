@@ -111,10 +111,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Exceção nova (item 6.16): OSCE (estático/rpg/paciente virtual) roda de ponta a ponta sem
-    // login — decisão explícita do usuário, mesmo molde do /survey. Pra rota funcionar direito
-    // pra visitante deslogado, config/disciplines (usado só pra achar título/categoria da
-    // disciplina, ver routes/AppRoutes.tsx) também precisa ser público — sem isso o app cairia
+    // Exceção (item 6.16): a lista de disciplinas é lida antes do login — sem isso o app cairia
     // no fallback estático de data/disciplines.ts, que pode estar desatualizado (disciplina nova
     // cadastrada pelo admin não apareceria pro visitante). Nenhum campo sensível aqui: título,
     // categoria, temas, referências — não é dado de aluno (Regra 3 do CLAUDE.md é sobre isso).
@@ -123,15 +120,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Bancos de conteúdo: só admin publica. `questions` continua exigindo login (usado só pelo
-    // Simulado Teórico, que sempre exigiu conta). `osceStations` ficou público (item 6.16) —
-    // os 3 modos de OSCE (estático/rpg/ai) rodam sem login, por decisão do usuário.
+    // Bancos de conteúdo: só admin publica e só quem tem conta lê. As estações OSCE foram públicas
+    // do item 6.16 até a reorganização do site: passaram a exigir login porque a nota agora entra
+    // no desempenho do aluno.
     match /questions/{id} {
       allow read: if isSignedIn();
       allow write: if isAdmin();
     }
     match /osceStations/{id} {
-      allow read: if true;
+      allow read: if isSignedIn();
       allow write: if isAdmin();
     }
     match /labSimulations/{id} {
@@ -435,6 +432,44 @@ service cloud.firestore {
         && request.resource.data.question is string
         && request.resource.data.question.size() <= 200;
       allow delete: if isAdmin();
+    }
+
+    // === BANCO DE QUESTÕES VIP (Enamed e residência) ===
+    // O VIP lê uma questão publicada por vez (get); só o admin lista, então ninguém baixa o banco
+    // inteiro com uma consulta. O índice traz apenas classificação, sem enunciado nem gabarito.
+    match /bankQuestions/{id} {
+      allow get: if isAdmin() || (isVipActive() && resource.data.status == 'published');
+      allow list, write: if isAdmin();
+    }
+    match /bankIndex/{id} {
+      allow read: if canAuthor();
+      allow write: if isAdmin();
+    }
+    // Progresso do próprio aluno. Quem deixou de ser VIP ainda lê e apaga o que é seu.
+    match /bankProgress/{uid} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid) && canAuthor()
+        && request.resource.data.keys().hasOnly(['answers', 'marked']);
+    }
+
+    // Avisos de erro em questão ou estação. Um por aluno e por item (o id é uid + item e não há
+    // update para o aluno), para a fila do admin não ser inundada.
+    match /questionReports/{reportId} {
+      allow get: if isAdmin() || (isSignedIn() && reportId.matches(request.auth.uid + '_.*'));
+      allow list, update, delete: if isAdmin();
+      allow create: if isSignedIn()
+        && request.resource.data.keys().hasOnly(['userId', 'source', 'itemId', 'itemText', 'disciplineId', 'reason', 'comment', 'status', 'createdAt'])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.itemId is string
+        && reportId == request.auth.uid + '_' + request.resource.data.itemId
+        && request.resource.data.source in ['bank', 'discipline', 'osce']
+        && request.resource.data.reason in ['answer', 'text', 'outdated', 'image', 'other']
+        && request.resource.data.itemText is string && request.resource.data.itemText.size() <= 300
+        && request.resource.data.comment is string && request.resource.data.comment.size() <= 1000
+        && request.resource.data.get('disciplineId', '') is string
+        && request.resource.data.get('disciplineId', '').size() <= 100
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt is number;
     }
 
     // Pesquisa institucional: link público, sem login (D6). Só cria, nunca sobrescreve; só

@@ -1,26 +1,23 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { OsceStation, StaticOsceStep } from '../../types';
 import { calculateOsceScore, OsceScoreResult } from '../../utils/osceScoring';
+import { formatClock } from '../../utils/formatters';
+import ReportButton from '../../components/ReportButton';
 import { buildActionCloud, explanationFor, normalizeStaticStation, NormalizedStaticStation } from '../../utils/osceStation';
 import {
   ClipboardList, Timer, CheckCircle2, AlertCircle, ChevronRight, RotateCcw, Map, Trophy, History, FlaskConical, MapPin, Lightbulb, AlertOctagon
 } from 'lucide-react';
 
-interface StaticOsceAnalytics {
-  stationId: string;
-  mode: 'static-cloud';
-  timeSpent: number;
-  userSequence: string[];
-  correctSequence: string[];
-  totalErrors: number;
-  efficiency: string;
-  grade: number;
-}
-
 interface OsceViewProps {
   station: OsceStation;
   onBack: () => void;
-  onSaveResult?: (score: number, total: number, timeSpent: number, analytics: StaticOsceAnalytics) => void;
+  onSaveResult?: (score: number, total: number, timeSpent: number) => void;
+  // Modo prova: tempo contado para trás, sem mostrar a correção entre as estações.
+  exam?: {
+    label: string;
+    limitSeconds: number;
+    onDone: (result: OsceScoreResult, timeSpent: number) => void;
+  };
 }
 
 // ============================================================================
@@ -69,13 +66,13 @@ const ContextPanel = ({ isUC, setting, scenario, task }: { isUC: boolean, settin
   </div>
 );
 
-const TimerDisplay = ({ timer, formatTime }: { timer: number, formatTime: (s: number) => string }) => (
+const TimerDisplay = ({ timer, limit }: { timer: number, limit?: number }) => (
   <div className="bg-white p-6 rounded-2xl border border-gray-100 flex items-center justify-between shadow-sm">
     <span className="flex items-center gap-2 text-[10px] font-black text-gray-400 uppercase tracking-widest">
-      <Timer size={14} /> Cronômetro
+      <Timer size={14} /> {limit === undefined ? 'Cronômetro' : 'Tempo restante'}
     </span>
-    <span className={`text-xl font-mono font-bold ${timer > 480 ? 'text-red-500 animate-pulse' : 'text-[#003366]'}`}>
-      {formatTime(timer)}
+    <span className={`text-xl font-mono font-bold ${(limit === undefined ? timer > 480 : limit - timer <= 60) ? 'text-red-500 animate-pulse' : 'text-[#003366]'}`}>
+      {formatClock(limit === undefined ? timer : Math.max(0, limit - timer))}
     </span>
   </div>
 );
@@ -146,13 +143,12 @@ interface ResultsDashboardProps {
   normalized: NormalizedStaticStation;
   checklist?: string[];
   tip?: string;
-  formatTime: (s: number) => string;
 }
 
 const stepWhy = (steps: StaticOsceStep[], position?: number) =>
   position === undefined ? undefined : steps[position]?.why;
 
-const ResultsDashboard = ({ result, timer, normalized, checklist, tip, formatTime }: ResultsDashboardProps) => {
+export const ResultsDashboard = ({ result, timer, normalized, checklist, tip }: ResultsDashboardProps) => {
   const { steps } = normalized;
   const omittedSteps = result.omittedPositions.map(pos => ({ pos, step: steps[pos] }));
   const criticalOmitted = omittedSteps.filter(o => o.step?.critical);
@@ -167,7 +163,7 @@ const ResultsDashboard = ({ result, timer, normalized, checklist, tip, formatTim
         <h4 className="text-8xl font-black text-[#003366] tracking-tighter">{result.grade.toFixed(1)}</h4>
         <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:gap-4">
             <span className="px-4 py-1 bg-blue-50 text-blue-600 rounded-full text-[10px] font-black uppercase tracking-widest">
-                Tempo de Execução: {formatTime(timer)}
+                Tempo de Execução: {formatClock(timer)}
             </span>
             <span className="px-4 py-1 bg-purple-50 text-purple-600 rounded-full text-[10px] font-black uppercase tracking-widest">
                 {result.selections.length} Etapas Realizadas
@@ -274,6 +270,7 @@ const ResultsDashboard = ({ result, timer, normalized, checklist, tip, formatTim
                 <div>
                   <p className="text-sm font-medium">
                     {step.action}
+                    {step.group && <span className="ml-2 text-[10px] font-bold text-blue-100/80">(ordem livre com os vizinhos)</span>}
                     {step.critical && <span className="ml-2 text-[9px] font-black uppercase tracking-widest bg-red-500 px-2 py-0.5 rounded">crítico</span>}
                   </p>
                   {step.why && <p className="text-xs text-blue-100/70 mt-1">{step.why}</p>}
@@ -305,7 +302,7 @@ const ResultsDashboard = ({ result, timer, normalized, checklist, tip, formatTim
 // ============================================================================
 // COMPONENTE PRINCIPAL (MAESTRO)
 // ============================================================================
-const OsceView: React.FC<OsceViewProps> = ({ station, onBack, onSaveResult }) => {
+const OsceView: React.FC<OsceViewProps> = ({ station, onBack, onSaveResult, exam }) => {
   const [selectedActions, setSelectedActions] = useState<string[]>([]);
   const [result, setResult] = useState<OsceScoreResult | null>(null);
   const [timer, setTimer] = useState(0);
@@ -326,12 +323,19 @@ const OsceView: React.FC<OsceViewProps> = ({ station, onBack, onSaveResult }) =>
     return () => clearInterval(interval);
   }, [isFinished]);
 
+  // Tempo esgotado no modo prova: entrega o que o aluno já montou. O ref evita entregar duas vezes.
+  const doneRef = useRef(false);
+  const isTimeOver = exam !== undefined && timer >= exam.limitSeconds;
+  useEffect(() => {
+    if (isTimeOver) finishStation();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isTimeOver]);
+
   if (station.mode !== 'clinical') {
     return <ModeMismatchWarning onBack={onBack} requiredMode={station.mode === 'rpg' ? 'Luna Engine (RPG)' : station.mode === 'guided' ? 'RPG Guiado' : 'Paciente Virtual (Anamnese)'} />;
   }
 
   const isUC = station.disciplineId.toLowerCase().startsWith('uc');
-  const correctSequence = normalized.steps.map(s => s.action);
 
   const addAction = (action: string) => {
     if (isFinished) return;
@@ -343,42 +347,27 @@ const OsceView: React.FC<OsceViewProps> = ({ station, onBack, onSaveResult }) =>
     setSelectedActions(prev => prev.filter((_, i) => i !== position));
   };
 
-  const formatTime = (seconds: number) => {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, '0')}`;
-  };
-
-  const finishStation = () => {
-    const scored = calculateOsceScore(correctSequence, selectedActions);
-    setResult(scored);
-
-    const analytics: StaticOsceAnalytics = {
-      stationId: station.id,
-      mode: 'static-cloud',
-      timeSpent: timer,
-      userSequence: selectedActions,
-      correctSequence,
-      totalErrors: scored.errors,
-      efficiency: (scored.grade / (timer || 1)).toFixed(4),
-      grade: scored.grade
-    };
-
-    if (onSaveResult) {
-      onSaveResult(scored.grade, 10, timer, analytics);
+  function finishStation() {
+    const scored = calculateOsceScore(normalized.steps.map(s => s.action), selectedActions, normalized.steps.map(s => s.group));
+    if (exam) {
+      if (doneRef.current) return;
+      doneRef.current = true;
+      exam.onDone(scored, Math.min(timer, exam.limitSeconds));
+      return;
     }
-
+    setResult(scored);
+    onSaveResult?.(scored.grade, 10, timer);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }
 
   return (
     <div className="max-w-6xl mx-auto px-4 py-8 pb-40">
-      <StationHeader onBack={onBack} theme={station.theme} title={station.title} />
+      <StationHeader onBack={onBack} theme={exam?.label ?? station.theme} title={station.title} />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-10">
         <div className="lg:col-span-1 space-y-6">
           <ContextPanel isUC={isUC} setting={station.setting} scenario={station.scenario} task={station.task} />
-          {!isFinished && <TimerDisplay timer={timer} formatTime={formatTime} />}
+          {!isFinished && <TimerDisplay timer={timer} limit={exam?.limitSeconds} />}
         </div>
 
         <div className="lg:col-span-2">
@@ -398,8 +387,10 @@ const OsceView: React.FC<OsceViewProps> = ({ station, onBack, onSaveResult }) =>
                 normalized={normalized}
                 checklist={station.checklist}
                 tip={station.tip}
-                formatTime={formatTime}
               />
+              <div className="pt-6 flex justify-center">
+                <ReportButton source="osce" itemId={station.firebaseId ?? station.id} itemText={station.title} disciplineId={station.disciplineId} />
+              </div>
               <div className="pt-6 flex justify-center">
                 <button onClick={onBack} className="w-full md:w-auto bg-[#D4A017] text-[#003366] px-16 py-5 rounded-[2rem] font-black uppercase text-xs tracking-widest shadow-xl hover:scale-105 active:scale-95 transition-all">
                   Sair da Estação
@@ -411,11 +402,11 @@ const OsceView: React.FC<OsceViewProps> = ({ station, onBack, onSaveResult }) =>
       </div>
 
       {/* BOTÃO FLUTUANTE DE ENCERRAR */}
-      {!isFinished && selectedActions.length > 0 && (
+      {!isFinished && (exam || selectedActions.length > 0) && (
         <div className="fixed bottom-10 left-0 right-0 px-4 z-50 animate-in slide-in-from-bottom-10">
           <div className="max-w-md mx-auto">
             <button onClick={finishStation} className="w-full bg-[#003366] text-white py-6 rounded-[2.5rem] font-black uppercase text-sm tracking-[0.2em] shadow-[0_20px_50px_rgba(0,0,0,0.3)] border-2 border-[#D4A017] hover:bg-[#D4A017] hover:text-[#003366] transition-all flex items-center justify-center gap-4">
-              Encerrar Simulação <ChevronRight size={20}/>
+              {exam ? 'Concluir estação' : 'Encerrar Simulação'} <ChevronRight size={20}/>
             </button>
           </div>
         </div>

@@ -60,6 +60,8 @@ const parseSteps = (value: unknown, errors: string[]): StaticOsceStep[] => {
       const why = asText(raw.why);
       if (why) step.why = why;
       if (raw.critical === true) step.critical = true;
+      const group = asText(raw.group);
+      if (group) step.group = group;
     }
     return [step];
   });
@@ -94,6 +96,11 @@ const parseStaticFields = (item: Record<string, unknown>, errors: string[], warn
       if (stepActions.has(d.action)) errors.push(`"${d.action}" está ao mesmo tempo no gabarito e nos distratores.`);
       if (seenDistractors.has(d.action)) errors.push(`Distrator repetido: "${d.action}".`);
       seenDistractors.add(d.action);
+    });
+    const groupRuns = steps.map((s) => s.group).filter((g, i, all): g is string => !!g && g !== all[i - 1]);
+    new Set(groupRuns).forEach((g) => {
+      if (groupRuns.filter((x) => x === g).length > 1) warnings.push(`Os passos do grupo "${g}" não estão um depois do outro: só vizinhos podem trocar de ordem.`);
+      if (steps.filter((s) => s.group === g).length === 1) warnings.push(`O grupo "${g}" tem um passo só, então não muda nada.`);
     });
     if (distractors.length === 0) warnings.push('Sem distratores — a nuvem só terá ações corretas.');
 

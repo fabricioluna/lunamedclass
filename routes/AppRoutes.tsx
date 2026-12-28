@@ -1,5 +1,5 @@
 import { useState, useEffect, lazy, Suspense, type ReactNode } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
 import VipOnly from '../features/roteiros/VipOnly';
@@ -19,6 +19,8 @@ const QuizView = lazy(() => import('../features/quiz/QuizView'));
 const AdminView = lazy(() => import('../features/admin/AdminView'));
 const SummariesListView = lazy(() => import('../features/materials/SummariesListView'));
 const OsceView = lazy(() => import('../features/osce/OsceView'));
+const OsceExamView = lazy(() => import('../features/osce/OsceExamView'));
+const BankView = lazy(() => import('../features/bank/BankView'));
 const OsceSetupView = lazy(() => import('../features/osce/OsceSetupView'));
 const RoteirosHomeView = lazy(() => import('../features/roteiros/RoteirosHomeView'));
 const RoteiroEditorView = lazy(() => import('../features/roteiros/RoteiroEditorView'));
@@ -37,10 +39,9 @@ const PlantaoAttendanceView = lazy(() => import('../features/plantao/PlantaoAtte
 
 import { Question, StaticOsceStation, SimulationInfo, AcademicUnit } from '../types';
 import { PERIODS } from '../data/periods';
-import { saveQuizResult, saveOsceAnalytics } from '../services/resultsService';
+import { saveQuizResult } from '../services/resultsService';
 import { submitSurvey } from '../services/surveyService';
 import { fetchOsceStationById } from '../services/osceService';
-import { isCountedResultType } from '../utils/resultsPolicy';
 import { useData } from '../contexts/DataContext';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -209,6 +210,7 @@ const QuizExecFlow = () => {
 // Só HabMed tem OSCE, e só no formato estático (decisão do usuário em 2026-12-21).
 const OsceSetupFlow = () => {
   const { disciplineId } = useParams();
+  const [searchParams] = useSearchParams();
   const unit = useAcademicUnit();
   const navigate = useNavigate();
   const { disciplines } = useData();
@@ -221,8 +223,36 @@ const OsceSetupFlow = () => {
     <OsceSetupView
       discipline={discipline}
       selectedUnit={unit}
-      onBack={() => navigate(-1)}
+      onBack={() => navigate(`/disciplina/${disciplineId}`)}
+      initialTheme={searchParams.get('tema') ?? undefined}
+      onStartExam={() => navigate(`/disciplina/${disciplineId}/osce/prova?unit=${unit}`)}
       onStart={(station) => navigate(`/disciplina/${disciplineId}/osce/estacao/${station.firebaseId}${unit ? `?unit=${unit}` : ''}`)}
+    />
+  );
+};
+
+// --- OSCE: MODO PROVA ---
+const OsceExamFlow = () => {
+  const { disciplineId } = useParams();
+  const unit = useAcademicUnit();
+  const navigate = useNavigate();
+  const { disciplines } = useData();
+  const { currentUser } = useAuth();
+  const discipline = disciplines.find(d => d.id === disciplineId);
+
+  if (!discipline) return <Navigate to="/" replace />;
+  if (discipline.category !== 'HABMED') return <Navigate to={`/disciplina/${disciplineId}`} replace />;
+
+  return (
+    <OsceExamView
+      discipline={discipline}
+      unit={unit}
+      onBack={() => navigate(`/disciplina/${disciplineId}/osce?unit=${unit}`)}
+      onSaveResult={(average, timeSpent, stationCount) => {
+        if (!currentUser) return;
+        saveQuizResult({ userId: currentUser.uid, userEmail: currentUser.email, score: average, total: 10, timeSpent, date: new Date().toLocaleString(), discipline: discipline.id, unit, quizTitle: `Prova OSCE (${stationCount} estações)`, type: 'osce-estatico' })
+          .catch((error) => console.error('Erro ao gravar a nota da prova:', error));
+      }}
     />
   );
 };
@@ -282,17 +312,16 @@ const OsceExecFlow = () => {
   const { station } = state;
   const onBack = () => navigate(-1);
 
-  // OSCE ainda não conta resultado: ver utils/resultsPolicy.ts.
   return (
     <OsceView
       station={station}
       onBack={onBack}
-      onSaveResult={isCountedResultType('osce-estatico') ? (score, total, time, analytics) => {
+      onSaveResult={(score, total, time) => {
         if (currentUser) {
-          saveQuizResult({ userId: currentUser.uid, userEmail: currentUser.email, score, total, timeSpent: time, date: new Date().toLocaleString(), discipline: station.disciplineId, unit, quizTitle: station.title, type: 'osce-estatico' });
-          saveOsceAnalytics({ ...analytics, unit, date: new Date().toLocaleString() });
+          saveQuizResult({ userId: currentUser.uid, userEmail: currentUser.email, score, total, timeSpent: time, date: new Date().toLocaleString(), discipline: station.disciplineId, unit, quizTitle: station.title, type: 'osce-estatico' })
+            .catch((error) => console.error('Erro ao gravar a nota do OSCE:', error));
         }
-      } : undefined}
+      }}
     />
   );
 };
@@ -417,6 +446,8 @@ const AppRoutes: React.FC = () => {
             <Route path="/vip" element={<VipHubView />} />
             <Route path="/vip/entrar" element={<VipRoute><Navigate to="/vip" replace /></VipRoute>} />
 
+            <Route path="/vip/questoes" element={<VipRoute><BankView /></VipRoute>} />
+
             <Route path="/fms" element={<ProtectedRoute area="Alunos FMS"><PeriodFlow /></ProtectedRoute>} />
             <Route path="/periodo/:periodId" element={<ProtectedRoute><HomeFlow /></ProtectedRoute>} />
             <Route path="/disciplina/:disciplineId" element={<ProtectedRoute><DisciplineFlow /></ProtectedRoute>} />
@@ -424,10 +455,10 @@ const AppRoutes: React.FC = () => {
             <Route path="/disciplina/:disciplineId/simulado" element={<ProtectedRoute><QuizFlow /></ProtectedRoute>} />
             <Route path="/disciplina/:disciplineId/simulado/executar" element={<ProtectedRoute><QuizExecFlow /></ProtectedRoute>} />
 
-            {/* OSCE público de propósito, D6-style — ver PLANO-REESTRUTURACAO.md item 6.16. */}
-            <Route path="/disciplina/:disciplineId/osce" element={<OsceSetupFlow />} />
+            <Route path="/disciplina/:disciplineId/osce" element={<ProtectedRoute><OsceSetupFlow /></ProtectedRoute>} />
             <Route path="/disciplina/:disciplineId/osce/configurar/:mode" element={<OldOsceSetupRedirect />} />
-            <Route path="/disciplina/:disciplineId/osce/estacao/:stationId" element={<OsceExecFlow />} />
+            <Route path="/disciplina/:disciplineId/osce/prova" element={<ProtectedRoute><OsceExamFlow /></ProtectedRoute>} />
+            <Route path="/disciplina/:disciplineId/osce/estacao/:stationId" element={<ProtectedRoute><OsceExecFlow /></ProtectedRoute>} />
 
             <Route path="/disciplina/:disciplineId/lab" element={<ToDisciplineRedirect />} />
             <Route path="/disciplina/:disciplineId/lab/simulacao/:simId" element={<ToDisciplineRedirect />} />

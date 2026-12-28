@@ -24,6 +24,11 @@ export const fetchQuestionsOnce = async (): Promise<Question[]> => {
   return snap.docs.map(toQuestion);
 };
 
+export const fetchQuestionsByArea = async (areaId: string): Promise<Question[]> => {
+  const snap = await getDocs(query(questionsCollection, where('areaConhecimentoId', '==', areaId)));
+  return snap.docs.map(toQuestion);
+};
+
 export const subscribeToQuestions = (onData: (questions: Question[]) => void) => {
   return onSnapshot(questionsCollection, (snap) => onData(snap.docs.map(toQuestion)));
 };

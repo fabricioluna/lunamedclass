@@ -335,7 +335,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
                 </div>
               </div>
               
-              <div className="flex flex-wrap gap-2 items-center">
+              <div className="flex flex-wrap gap-2 items-center max-w-full">
                   <select value={discFilter} onChange={e => { setDiscFilter(e.target.value); setUnitFilter(''); setThemeFilter(''); setQuizFilter(''); }} className="max-w-full p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366]">
                     <option value="">Todas Disciplinas</option>
                     {disciplines.map(d => <option key={d.id} value={d.id}>{d.title}</option>)}
@@ -350,7 +350,7 @@ const AdminQuestions: React.FC<AdminQuestionsProps> = ({
                     </select>
                   )}
                   
-                  <select value={themeFilter} onChange={e => setThemeFilter(e.target.value)} disabled={!discFilter} className="p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366] disabled:opacity-50 disabled:cursor-not-allowed">
+                  <select value={themeFilter} onChange={e => setThemeFilter(e.target.value)} disabled={!discFilter} className="max-w-full p-3 bg-gray-50 rounded-xl text-[10px] font-black uppercase outline-none border-2 border-transparent focus:border-[#003366] disabled:opacity-50 disabled:cursor-not-allowed">
                     <option value="">Todos os Temas</option>
                     {discFilter && disciplines.find(d => d.id === discFilter)?.themes?.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>

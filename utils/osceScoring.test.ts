@@ -20,6 +20,34 @@ describe('calculateOsceScore', () => {
     expect(result.grade).toBe(7.5);
   });
 
+  describe('passos de ordem livre (mesmo grupo)', () => {
+    const steps = ['Higienizar', 'Nome', 'Nascimento', 'Pulseira', 'Puncionar'];
+    const groups = [undefined, 'id', 'id', 'id', undefined];
+
+    it('trocar a ordem dentro do grupo não tira ponto', () => {
+      const result = calculateOsceScore(steps, ['Higienizar', 'Pulseira', 'Nome', 'Nascimento', 'Puncionar'], groups);
+      expect(result.grade).toBe(10);
+      expect(result.selections.map((s) => s.expectedPosition)).toEqual([0, 3, 1, 2, 4]);
+      expect(calculateOsceScore(steps, ['Higienizar', 'Pulseira', 'Nome', 'Nascimento', 'Puncionar']).grade).toBeLessThan(10);
+    });
+
+    it('fora do grupo a ordem continua valendo', () => {
+      const result = calculateOsceScore(steps, ['Nome', 'Higienizar', 'Nascimento', 'Pulseira', 'Puncionar'], groups);
+      expect(result.grade).toBeLessThan(10);
+    });
+
+    it('passo esquecido do grupo é apontado pelo lugar certo no gabarito', () => {
+      const result = calculateOsceScore(steps, ['Higienizar', 'Pulseira', 'Nome', 'Puncionar'], groups);
+      expect(result.omittedPositions).toEqual([2]);
+      expect(result.selections.every((s) => s.status === 'in-order')).toBe(true);
+    });
+
+    it('grupos diferentes em sequência não se misturam', () => {
+      const result = calculateOsceScore(['A', 'B', 'C', 'D'], ['C', 'D', 'A', 'B'], ['x', 'x', 'y', 'y']);
+      expect(result.selections.filter((s) => s.status === 'in-order')).toHaveLength(2);
+    });
+  });
+
   it('passo certo fora da ordem relativa ganha o ponto base, sem o bônus', () => {
     const result = calculateOsceScore(['A', 'B', 'C'], ['B', 'C', 'A']);
     // LCS = B, C (na ordem); A fica fora de ordem

@@ -2833,7 +2833,7 @@ Plano completo no Claude Doc "Luna MedClass: plano de reorganização". Etapas: 
   - Congressos e teste de especialidade passam a exigir login e VIP (só na tela: o conteúdo é estático, vai no JavaScript).
   - Quem se cadastra pela porta VIP não informa período. Ao entrar em `/fms`, o app pede (não conta como troca).
   - `public/logo.png` é uma adaptação provisória do logo antigo.
-- **Etapa 4 (2026-12-28, publicar só com o ok do usuário):** classificação única. **Substitui os dois eixos
+- **Etapa 4 (publicada em 2026-12-28, PR #29):** classificação única. **Substitui os dois eixos
   independentes do item 6.1.**
   - 8 áreas fixas (`utils/classification.ts`, aprovadas pelo usuário) e subáreas que pertencem a uma área. A área da
     questão é sempre derivada da subárea. A lista inicial fica no código; a primeira edição no admin grava a lista
@@ -2842,6 +2842,21 @@ Plano completo no Claude Doc "Luna MedClass: plano de reorganização". Etapas: 
     Admin → Classificação.
   - Questões existentes: `/api/classificar` (só admin) sugere em lotes de 25; nada é gravado sem o admin conferir.
   - Etiqueta de sistema do corpo e desempenho do aluno por área ficaram para a Etapa 5.
+- **Etapa 5 (2026-12-28, publicar só com o ok do usuário, junto com o `firestore.rules` novo):**
+  - **Banco de questões VIP** em `/vip/questoes`, separado das questões das disciplinas. O aluno lê um índice leve
+    (`bankIndex/current`) e depois só as questões escolhidas; o progresso é 1 documento (`bankProgress/{uid}`). Treino
+    com correção na hora e simulado com correção no fim. Sem agendamento nem lembrete (D12).
+  - Admin → Banco VIP: escrever, rascunhar com IA (`/api/banco-rascunho`, só admin), conferir, publicar, suspender.
+    Nada chega ao aluno sem publicação manual. Corrigir uma questão mudando o sentido sobe a `version`, e as respostas
+    antigas dos alunos deixam de valer. O banco começa vazio.
+  - **OSCE exige login (reverte o 6.16)**, porque a nota agora entra no desempenho do aluno e no admin. Passos com o
+    mesmo `group` podem vir em qualquer ordem. "Modo prova": estações seguidas, com tempo e correção só no fim.
+  - "Reportar erro" nas questões e estações (`questionReports`), com fila no admin. Aba inicial "Visão geral" com
+    pendências, custo do Plantão no mês e mapa de conteúdo.
+  - Desempenho por área em "Meu desempenho": só conta respostas dadas a partir desta versão, em questão classificada.
+  - Correção: a configuração do site é lida de novo no login. Antes, quem abria deslogado e entrava ficava com a lista
+    de reserva até recarregar a página.
+  - **Fora desta etapa:** etiqueta de sistema do corpo, atendimento grátis no Plantão, estações novas de OSCE.
 - **Depois que o Lab for apagado:** remover `labService`, `labErase`, `AdminLabErase`, o 3D (`AnatomyViewer`,
   `anatomyMarkers`, `three`) e as regras de `labSimulations`, `anatomyModels`, `lab_images` e `lab_models`.
 

@@ -12,7 +12,7 @@ interface VipItem {
 
 const VIP_ITEMS: VipItem[] = [
   { title: 'Plantão Virtual', description: 'Atenda pacientes virtuais na UBS, na Emergência e no Consultório, com um preceptor ao seu lado.', icon: <Stethoscope size={26} />, to: '/simulators' },
-  { title: 'Banco de questões', description: 'Questões no estilo Enamed e residência, por área e subárea.', icon: <FileQuestion size={26} /> },
+  { title: 'Banco de questões', description: 'Questões no estilo Enamed e residência, por área e subárea.', icon: <FileQuestion size={26} />, to: '/vip/questoes' },
   { title: 'Roteiros de prática', description: 'Monte e estude roteiros de anatomia e histologia com as suas fotos.', icon: <BookOpenCheck size={26} />, to: '/roteiros' },
   { title: 'Congressos', description: 'Agenda dos congressos nacionais, com datas e prazos de resumo.', icon: <CalendarDays size={26} />, to: '/medical-events' },
   { title: 'Qual a minha especialidade?', description: 'Teste de perfil para descobrir as áreas que combinam com você.', icon: <Compass size={26} />, to: '/career-quiz' },
