@@ -71,7 +71,9 @@ export const PERIODS: Period[] = [
     description: 'Farmacologia Clínica, Patologia Especial e Semiologia Avançada.',
     semester: '2027.2',
     workload: '600h',
-    icon: '💊'
+    icon: '💊',
+    // O brasão acompanha a turma, não o período: a Turma VIII passou para o 4º período (6.2).
+    crest: '/turma8.jpg'
   },
   {
     id: 'periodo3',
@@ -79,9 +81,7 @@ export const PERIODS: Period[] = [
     description: 'Mecanismos de Agressão e Defesa, Imunologia e Microbiologia.',
     semester: '2027.1',
     workload: '600h',
-    icon: '🔬',
-    // O brasão acompanha a turma, não o período: a Turma VIII passou para o 3º período (6.2).
-    crest: '/turma8.jpg'
+    icon: '🔬'
   },
   {
     id: 'periodo2',

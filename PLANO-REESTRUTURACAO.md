@@ -2842,7 +2842,7 @@ Plano completo no Claude Doc "Luna MedClass: plano de reorganização". Etapas: 
     Admin → Classificação.
   - Questões existentes: `/api/classificar` (só admin) sugere em lotes de 25; nada é gravado sem o admin conferir.
   - Etiqueta de sistema do corpo e desempenho do aluno por área ficaram para a Etapa 5.
-- **Etapa 5 (2026-12-28, publicar só com o ok do usuário, junto com o `firestore.rules` novo):**
+- **Etapa 5 (publicada em 2026-12-28, PR #30, com o `firestore.rules` novo já no console):**
   - **Banco de questões VIP** em `/vip/questoes`, separado das questões das disciplinas. O aluno lê um índice leve
     (`bankIndex/current`) e depois só as questões escolhidas; o progresso é 1 documento (`bankProgress/{uid}`). Treino
     com correção na hora e simulado com correção no fim. Sem agendamento nem lembrete (D12).
