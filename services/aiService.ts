@@ -204,7 +204,7 @@ const extractJson = (text: string) => {
 export const generateFinalFeedback = async (history: { role: string, text: string }[], stationTitle: string): Promise<FinalFeedback> => {
   const chatHistory = history.map(h => `${h.role === 'user' ? 'Aluno' : 'Sistema'}: ${h.text}`).join('\n');
   
-  const prompt = `Você é o Preceptor Sênior da Luna MedClass.
+  const prompt = `Você é o Preceptor Sênior da LunaMed.
   Analise o histórico abaixo da simulação "${stationTitle}" e forneça um feedback estruturado seguindo rigorosamente os protocolos clínicos.
   
   HISTÓRICO:

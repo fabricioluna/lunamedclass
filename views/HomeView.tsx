@@ -43,7 +43,7 @@ const HomeView: React.FC<HomeViewProps> = ({ period, disciplines, onSelectDiscip
       <div className="mb-12">
         {activeDisciplines.length === 0 ? (
           <div className="text-center py-10 bg-white rounded-2xl border border-gray-100 shadow-sm">
-            <p className="text-gray-400 font-medium">Nenhuma disciplina ativa encontrada neste período.</p>
+            <p className="text-gray-400 font-medium">Em breve: as disciplinas deste período ainda estão sendo preparadas.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
@@ -84,9 +84,9 @@ const HomeView: React.FC<HomeViewProps> = ({ period, disciplines, onSelectDiscip
       <section className="bg-[#003366] p-10 rounded-[2.5rem] shadow-2xl mt-20 text-white relative overflow-hidden">
         <div className="absolute -right-10 -bottom-10 text-9xl opacity-10">🌙</div>
         <div className="relative z-10">
-          <h4 className="font-black text-2xl mb-4 tracking-tight uppercase italic">LUNA <span className="text-[#D4A017]">MEDCLASS</span></h4>
+          <h4 className="font-black text-2xl mb-4 tracking-tight uppercase italic">LUNA<span className="text-[#D4A017]">MED</span></h4>
           <p className="text-blue-100 text-sm leading-relaxed max-w-3xl font-light">
-            O portal <strong>Luna MedClass</strong> foca na <strong>prática deliberada</strong>. Recomendamos que você utilize os simulados como ferramenta de diagnóstico: identifique suas lacunas de conhecimento e use os <strong>resumos compartilhados</strong> para reforçar o aprendizado colaborativo.
+            O portal <strong>LunaMed</strong> foca na <strong>prática deliberada</strong>. Recomendamos que você utilize os simulados como ferramenta de diagnóstico: identifique suas lacunas de conhecimento e use os <strong>resumos compartilhados</strong> para reforçar o aprendizado colaborativo.
           </p>
         </div>
       </section>

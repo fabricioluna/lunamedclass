@@ -15,12 +15,10 @@ const Header: React.FC = () => {
   
   const navigate = useNavigate();
   const location = useLocation();
-  const { currentUser, userProfile, logout, isVip, isAdmin } = useAuth();
-  // Item 6.26: roteiros de anatomia são VIP.
-  const canUseRoteiros = !!currentUser && (isVip || isAdmin);
+  const { currentUser, userProfile, logout } = useAuth();
   const { periods } = useData();
 
-  const canGoBack = location.pathname !== '/' && location.pathname !== '/period-selection';
+  const canGoBack = location.pathname !== '/';
 
   const navigateTo = (path: string) => {
     navigate(path);
@@ -101,7 +99,7 @@ const Header: React.FC = () => {
                 <div className="bg-white p-1.5 rounded-xl w-20 h-10 lg:w-32 lg:h-14 flex items-center justify-center overflow-hidden border-2 border-[#D4A017] shadow-lg transition-transform group-hover:scale-105">
                   <img 
                     src="/logo.png" 
-                    alt="Logo Luna MedClass" 
+                    alt="Logo LunaMed" 
                     className="w-full h-full object-contain"
                   />
                 </div>
@@ -122,22 +120,16 @@ const Header: React.FC = () => {
               )}
 
               <button 
-                onClick={() => navigateTo('/simulators')}
+                onClick={() => navigateTo('/vip')}
                 className="flex items-center text-[9px] xl:text-[10px] uppercase tracking-widest font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] px-3 xl:px-5 py-2 rounded-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all whitespace-nowrap"
               >
-                🩺 PLANTÃO VIRTUAL
+                👑 LUNAMED VIP
               </button>
               <button 
-                onClick={() => navigateTo('/career-quiz')}
+                onClick={() => navigateTo('/fms')}
                 className="flex items-center text-[9px] xl:text-[10px] uppercase tracking-widest font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] px-3 xl:px-5 py-2 rounded-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all whitespace-nowrap"
               >
-                ⭐ ESPECIALIDADE
-              </button>
-              <button 
-                onClick={() => navigateTo('/medical-events')}
-                className="flex items-center text-[9px] xl:text-[10px] uppercase tracking-widest font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] px-3 xl:px-5 py-2 rounded-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all whitespace-nowrap"
-              >
-                📅 CONGRESSOS
+                🎓 ALUNOS FMS
               </button>
               <button 
                 onClick={() => navigateTo('/calculators')}
@@ -146,14 +138,6 @@ const Header: React.FC = () => {
                 📊 CALCULADORAS
               </button>
 
-              {canUseRoteiros && (
-                <button
-                  onClick={() => navigateTo('/roteiros')}
-                  className="flex items-center text-[9px] xl:text-[10px] uppercase tracking-widest font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] px-3 xl:px-5 py-2 rounded-lg hover:bg-[#D4A017] hover:text-[#003366] transition-all whitespace-nowrap"
-                >
-                  📚 MEUS ROTEIROS
-                </button>
-              )}
               
               {userProfile?.role === 'admin' && (
                 <button 
@@ -182,7 +166,7 @@ const Header: React.FC = () => {
                       </span>
                     </div>
                     
-                    {userProfile?.role === 'student' && (
+                    {userProfile?.role === 'student' && userProfile.periodId && (
                       <button 
                         onClick={() => setShowPeriodModal(true)} 
                         className="p-1.5 ml-1 hover:bg-[#D4A017]/20 text-[#D4A017] rounded-lg transition-all border border-[#D4A017]/30" 
@@ -245,7 +229,7 @@ const Header: React.FC = () => {
                       </div>
                     </div>
                     <div className="flex gap-2">
-                      {userProfile?.role === 'student' && (
+                      {userProfile?.role === 'student' && userProfile.periodId && (
                         <button onClick={() => { setIsMenuOpen(false); setShowPeriodModal(true); }} className="p-2 bg-[#D4A017]/20 text-[#D4A017] rounded-lg border border-[#D4A017]/30">
                           <ArrowUpCircle size={20} />
                         </button>
@@ -269,22 +253,16 @@ const Header: React.FC = () => {
               )}
 
               <button 
-                onClick={() => navigateTo('/simulators')}
+                onClick={() => navigateTo('/vip')}
                 className="w-full text-left py-3 px-4 text-sm font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] rounded-lg hover:bg-[#D4A017]/10 transition-all"
               >
-                🩺 PLANTÃO VIRTUAL
+                👑 LUNAMED VIP
               </button>
               <button 
-                onClick={() => navigateTo('/career-quiz')}
+                onClick={() => navigateTo('/fms')}
                 className="w-full text-left py-3 px-4 text-sm font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] rounded-lg hover:bg-[#D4A017]/10 transition-all"
               >
-                ⭐ QUAL MINHA ESPECIALIDADE?
-              </button>
-              <button 
-                onClick={() => navigateTo('/medical-events')}
-                className="w-full text-left py-3 px-4 text-sm font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] rounded-lg hover:bg-[#D4A017]/10 transition-all"
-              >
-                📅 CONGRESSOS MÉDICOS
+                🎓 ALUNOS FMS
               </button>
               <button 
                 onClick={() => navigateTo('/calculators')}
@@ -292,14 +270,6 @@ const Header: React.FC = () => {
               >
                 📊 CALCULADORAS
               </button>
-              {canUseRoteiros && (
-                <button
-                  onClick={() => navigateTo('/roteiros')}
-                  className="w-full text-left py-3 px-4 text-sm font-black bg-transparent border-2 border-[#D4A017] text-[#D4A017] rounded-lg hover:bg-[#D4A017]/10 transition-all"
-                >
-                  📚 MEUS ROTEIROS
-                </button>
-              )}
               {userProfile?.role === 'admin' && (
                 <button 
                   onClick={() => navigateTo('/admin')}
@@ -352,7 +322,7 @@ const Header: React.FC = () => {
               </p>
             ) : (
               <p className="text-[11px] text-gray-500 font-medium text-center mb-4 leading-relaxed">
-                A troca vale na hora e seu progresso nos simulados e no Lab não se perde.{' '}
+                A troca vale na hora e seu progresso nos simulados não se perde.{' '}
                 <strong className="text-[#003366]">
                   Você ainda pode trocar de período {changesLeft} {changesLeft === 1 ? 'vez' : 'vezes'} neste semestre.
                 </strong>

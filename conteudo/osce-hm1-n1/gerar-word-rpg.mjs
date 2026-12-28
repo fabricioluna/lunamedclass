@@ -153,7 +153,7 @@ const doc = (caso) => {
   const publicada = NO_AR.includes(slug);
   const total = caso.scenes.length;
   const children = [
-    p([run('LUNA MEDCLASS · RPG GUIADO · HM1 · UNIDADE N1', { size: 16, bold: true, color: GOLD, characterSpacing: 30 })], { spacing: { after: 80 } }),
+    p([run('LUNAMED · RPG GUIADO · HM1 · UNIDADE N1', { size: 16, bold: true, color: GOLD, characterSpacing: 30 })], { spacing: { after: 80 } }),
     p([run(`${caso.code} · ${caso.title}`, { size: 34, bold: true, color: NAVY })], { spacing: { after: 120 } }),
     table([CONTENT], null, [[cell(publicada ? 'JÁ NO AR (versão anterior). Este documento é a versão REVISADA.' : 'AINDA NÃO PUBLICADO — aguarda a sua revisão.', CONTENT, { fill: publicada ? GREEN : 'FFF4E0', bold: true })]]),
     p('', { spacing: { after: 60 } }),
@@ -187,7 +187,7 @@ const doc = (caso) => {
   ];
 
   return new Document({
-    creator: 'Luna MedClass',
+    creator: 'LunaMed',
     title: `${caso.code} · ${caso.title}`,
     styles: { default: { document: { run: { font: 'Arial', size: 20 } } } },
     numbering: { config: [{ reference: 'q', levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 500, hanging: 360 } } } }] }] },

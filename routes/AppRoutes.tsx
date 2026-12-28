@@ -1,12 +1,16 @@
-import { useState, useEffect, lazy, Suspense } from 'react';
+import { useState, useEffect, lazy, Suspense, type ReactNode } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useParams, useNavigate } from 'react-router-dom';
 import AppLayout from '../components/layout/AppLayout';
 import ProtectedRoute from '../features/auth/ProtectedRoute';
+import VipOnly from '../features/roteiros/VipOnly';
 import { canAccessPeriod } from '../utils/periodAccess';
+import { sortPeriods } from '../utils/periodList';
 
 // ============================================================================
 // CODE SPLITTING (LAZY LOADING) - PADRÃO BIG TECH
 // ============================================================================
+const EntranceView = lazy(() => import('../features/entrance/EntranceView'));
+const VipHubView = lazy(() => import('../features/vip/VipHubView'));
 const PeriodSelectionView = lazy(() => import('../views/PeriodSelectionView'));
 const HomeView = lazy(() => import('../views/HomeView'));
 const DisciplineView = lazy(() => import('../views/DisciplineView'));
@@ -63,6 +67,11 @@ const InlineSpinner = ({ label }: { label: string }) => (
 // FLUXOS DE ROTEAMENTO (MOTOR DE PROGRESSÃO CURRICULAR E ISOLAMENTO ESTrito)
 // ============================================================================
 
+// Quem entra pela porta VIP pode ser de fora da FMS: não pedimos período.
+const VipRoute = ({ children }: { children: ReactNode }) => (
+  <ProtectedRoute askPeriod={false} area="LunaMed VIP">{children}</ProtectedRoute>
+);
+
 const PeriodFlow = () => {
   const navigate = useNavigate();
   const { periods } = useData();
@@ -87,7 +96,7 @@ const PeriodFlow = () => {
     ? periods.filter(p => canAccessPeriod(userProfile, p.id))
     : periods;
 
-  return <PeriodSelectionView periods={visiblePeriods} onSelectPeriod={handleSelectPeriod} />;
+  return <PeriodSelectionView periods={sortPeriods(visiblePeriods)} onSelectPeriod={handleSelectPeriod} />;
 };
 
 const HomeFlow = () => {
@@ -97,7 +106,7 @@ const HomeFlow = () => {
   const { userProfile } = useAuth();
 
   const period = PERIODS.find(p => p.id === periodId);
-  if (!period) return <Navigate to="/" replace />;
+  if (!period) return <Navigate to="/fms" replace />;
 
   if (periodId && !canAccessPeriod(userProfile, periodId)) {
     return <Navigate to={`/periodo/${userProfile?.periodId}`} replace />;
@@ -403,7 +412,12 @@ const AppRoutes: React.FC = () => {
       <AppLayout>
         <Suspense fallback={<SuspenseLoader />}>
           <Routes>
-            <Route path="/" element={<ProtectedRoute><PeriodFlow /></ProtectedRoute>} />
+            {/* Públicas de propósito (2026-12-28): só apresentam as portas, sem dado nenhum. */}
+            <Route path="/" element={<EntranceView />} />
+            <Route path="/vip" element={<VipHubView />} />
+            <Route path="/vip/entrar" element={<VipRoute><Navigate to="/vip" replace /></VipRoute>} />
+
+            <Route path="/fms" element={<ProtectedRoute area="Alunos FMS"><PeriodFlow /></ProtectedRoute>} />
             <Route path="/periodo/:periodId" element={<ProtectedRoute><HomeFlow /></ProtectedRoute>} />
             <Route path="/disciplina/:disciplineId" element={<ProtectedRoute><DisciplineFlow /></ProtectedRoute>} />
 
@@ -421,13 +435,13 @@ const AppRoutes: React.FC = () => {
             <Route path="/disciplina/:disciplineId/materiais" element={<ProtectedRoute><MaterialsFlow /></ProtectedRoute>} />
             <Route path="/disciplina/:disciplineId/referencias" element={<ToDisciplineRedirect />} />
 
-            <Route path="/admin" element={<ProtectedRoute><AdminView onBack={() => window.history.back()} /></ProtectedRoute>} />
+            <Route path="/admin" element={<ProtectedRoute askPeriod={false}><AdminView onBack={() => window.history.back()} /></ProtectedRoute>} />
 
             {/* ROTA DO DASHBOARD DO ALUNO */}
-            <Route path="/roteiros" element={<ProtectedRoute><RoteirosHomeView /></ProtectedRoute>} />
-            <Route path="/roteiros/:roteiroId" element={<ProtectedRoute><RoteiroEditorView /></ProtectedRoute>} />
-            <Route path="/roteiros/:roteiroId/estudar" element={<ProtectedRoute><RoteiroStudyView /></ProtectedRoute>} />
-            <Route path="/dashboard" element={<ProtectedRoute><StudentDashboardView onBack={() => window.history.back()} /></ProtectedRoute>} />
+            <Route path="/roteiros" element={<VipRoute><RoteirosHomeView /></VipRoute>} />
+            <Route path="/roteiros/:roteiroId" element={<VipRoute><RoteiroEditorView /></VipRoute>} />
+            <Route path="/roteiros/:roteiroId/estudar" element={<VipRoute><RoteiroStudyView /></VipRoute>} />
+            <Route path="/dashboard" element={<ProtectedRoute askPeriod={false}><StudentDashboardView onBack={() => window.history.back()} /></ProtectedRoute>} />
 
             <Route path="/survey" element={
               <SurveyView
@@ -443,15 +457,15 @@ const AppRoutes: React.FC = () => {
             } />
 
             <Route path="/calculators" element={<CalculatorsView onBack={() => window.history.back()} />} />
-            <Route path="/career-quiz" element={<CareerQuiz onBack={() => window.history.back()} />} />
-            <Route path="/medical-events" element={<MedicalEventsView />} />
+            <Route path="/career-quiz" element={<VipRoute><VipOnly message="O teste de especialidade é um recurso VIP. Para virar VIP, fale com o administrador."><CareerQuiz onBack={() => window.history.back()} /></VipOnly></VipRoute>} />
+            <Route path="/medical-events" element={<VipRoute><VipOnly message="A agenda de congressos é um recurso VIP. Para virar VIP, fale com o administrador."><MedicalEventsView /></VipOnly></VipRoute>} />
             <Route path="/simulators" element={<SimulatorsView />} />
             <Route path="/simulators/teorico" element={<TeoricoAreaListView />} />
             <Route path="/simulators/teorico/:areaId" element={<ProtectedRoute><AreaSetupFlow /></ProtectedRoute>} />
             <Route path="/simulators/teorico/:areaId/executar" element={<ProtectedRoute><AreaExecFlow /></ProtectedRoute>} />
             <Route path="/simulators/:typeSlug" element={<Navigate to="/simulators" replace />} />
-            <Route path="/plantao/:door" element={<ProtectedRoute><PlantaoDoorView /></ProtectedRoute>} />
-            <Route path="/plantao/:door/:caseId" element={<ProtectedRoute><PlantaoAttendanceView /></ProtectedRoute>} />
+            <Route path="/plantao/:door" element={<VipRoute><PlantaoDoorView /></VipRoute>} />
+            <Route path="/plantao/:door/:caseId" element={<VipRoute><PlantaoAttendanceView /></VipRoute>} />
 
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

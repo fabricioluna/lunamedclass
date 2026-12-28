@@ -3,6 +3,8 @@ import { LogIn, UserPlus, KeyRound } from 'lucide-react';
 import { Period } from '../../types';
 
 interface LoginViewProps {
+  area?: string;
+  askPeriod: boolean;
   periods: Period[];
   isLoginMode: boolean;
   isResetMode: boolean;
@@ -27,7 +29,7 @@ interface LoginViewProps {
 }
 
 const LoginView: React.FC<LoginViewProps> = ({
-  periods, isLoginMode, isResetMode, email, password, confirmPassword, name, selectedPeriod,
+  area, askPeriod, periods, isLoginMode, isResetMode, email, password, confirmPassword, name, selectedPeriod,
   errorMsg, successMsg, isProcessing,
   onEmailChange, onPasswordChange, onConfirmPasswordChange, onNameChange, onSelectedPeriodChange,
   onSubmit, onSwitchMode, onStartReset, onCancelReset, onGoogleLogin
@@ -39,11 +41,11 @@ const LoginView: React.FC<LoginViewProps> = ({
       <div className="bg-white p-8 md:p-10 rounded-[2.5rem] shadow-2xl w-full max-w-md text-center z-10 relative overflow-hidden border-4 border-[#D4A017]/20">
 
         <div className="w-48 md:w-56 mx-auto mb-6 flex justify-center mt-2">
-          <img src="/logo.png" alt="Logo Luna MedClass" className="w-full h-auto object-contain" />
+          <img src="/logo.png" alt="Logo LunaMed" className="w-full h-auto object-contain" />
         </div>
 
         <p className="text-[12px] md:text-sm text-[#003366] font-black tracking-widest uppercase mb-8 leading-relaxed px-2">
-          Seu monitor virtual no estudo da medicina!
+          {area ? `Entrar em ${area}` : 'Seu monitor virtual no estudo da medicina!'}
         </p>
 
         {!isResetMode && (
@@ -116,19 +118,21 @@ const LoginView: React.FC<LoginViewProps> = ({
                       className="w-full pl-4 pr-4 py-3.5 bg-gray-50 rounded-xl outline-none border-2 border-transparent focus:border-[#D4A017] focus:bg-white transition-all font-bold text-gray-700"
                     />
                   </div>
-                  <div className="relative">
-                    <select
-                      required
-                      value={selectedPeriod}
-                      onChange={(e) => onSelectedPeriodChange(e.target.value)}
-                      className="w-full pl-4 pr-4 py-3.5 bg-gray-50 rounded-xl outline-none border-2 border-transparent focus:border-[#D4A017] focus:bg-white transition-all font-bold text-gray-400 appearance-none"
-                    >
-                      <option value="" disabled>Selecione seu Período Atual</option>
-                      {periods.map(p => (
-                        <option key={p.id} value={p.id} className="text-gray-700">{p.name}</option>
-                      ))}
-                    </select>
-                  </div>
+                  {askPeriod && (
+                    <div className="relative">
+                      <select
+                        required
+                        value={selectedPeriod}
+                        onChange={(e) => onSelectedPeriodChange(e.target.value)}
+                        className="w-full pl-4 pr-4 py-3.5 bg-gray-50 rounded-xl outline-none border-2 border-transparent focus:border-[#D4A017] focus:bg-white transition-all font-bold text-gray-400 appearance-none"
+                      >
+                        <option value="" disabled>Selecione seu Período Atual</option>
+                        {periods.map(p => (
+                          <option key={p.id} value={p.id} className="text-gray-700">{p.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
                 </>
               )}
               <div className="relative">

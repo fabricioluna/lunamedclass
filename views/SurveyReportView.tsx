@@ -224,7 +224,7 @@ const SurveyReportView: React.FC<SurveyReportViewProps> = ({ onBack }) => {
               <Stethoscope size={32} />
             </div>
             <div>
-              <h1 className="text-2xl font-black text-[#003366] uppercase tracking-widest leading-none">Luna MedClass</h1>
+              <h1 className="text-2xl font-black text-[#003366] uppercase tracking-widest leading-none">LunaMed</h1>
               <p className="text-sm font-bold text-gray-500 uppercase tracking-widest mt-1">Data Science Engine</p>
             </div>
           </div>
@@ -318,7 +318,7 @@ const SurveyReportView: React.FC<SurveyReportViewProps> = ({ onBack }) => {
         </div>
         
         <div className="mt-12 pt-4 border-t border-gray-300 text-center text-xs text-gray-400 break-inside-avoid">
-          Gerado automaticamente por Luna MedClass Data Engine.
+          Gerado automaticamente por LunaMed Data Engine.
         </div>
 
       </div>

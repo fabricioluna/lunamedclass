@@ -61,7 +61,7 @@ const SurveyView: React.FC<SurveyViewProps> = ({ onBack, onSaveResult }) => {
         <CheckCircle className="w-24 h-24 text-green-500 mb-6" />
         <h2 className="text-3xl font-black text-[#003366] mb-3">Avaliação Recebida!</h2>
         <p className="text-gray-600 mb-10 max-w-lg text-lg">
-          Seu feedback anônimo é fundamental para evoluirmos a inteligência do Luna MedClass. Agradecemos a colaboração!
+          Seu feedback anônimo é fundamental para evoluirmos a inteligência do LunaMed. Agradecemos a colaboração!
         </p>
         <button 
           onClick={onBack}
@@ -78,7 +78,7 @@ const SurveyView: React.FC<SurveyViewProps> = ({ onBack, onSaveResult }) => {
     { id: 'q2_timeSaved', text: 'Revisão Eficiente: A centralização dos resumos poupou meu tempo e reduziu a carga mental de buscar PDFs fragmentados em grupos.' },
     { id: 'q3_interface', text: 'Usabilidade: A interface do portal é intuitiva e me permitiu focar 100% no conteúdo de Habilidades Médicas 1.' },
     { id: 'q4_simulators', text: 'Eficácia Prática: Os Simulados Teóricos atuaram como um "diagnóstico", ajudando a identificar minhas lacunas e fixar os conceitos fundamentais da disciplina antes da prova.' },
-    { id: 'q5_finalImpact', text: 'Autoeficácia e Nota: O uso do Luna MedClass aumentou minha confiança, reduziu minha ansiedade e impactou positivamente no meu resultado final.' }
+    { id: 'q5_finalImpact', text: 'Autoeficácia e Nota: O uso do LunaMed aumentou minha confiança, reduziu minha ansiedade e impactou positivamente no meu resultado final.' }
   ];
 
   return (
@@ -99,7 +99,7 @@ const SurveyView: React.FC<SurveyViewProps> = ({ onBack, onSaveResult }) => {
           <div className="absolute top-0 right-0 p-8 opacity-10">
             <Star size={100} />
           </div>
-          <h2 className="text-2xl font-black mb-2 relative z-10">Sua Voz no Luna MedClass</h2>
+          <h2 className="text-2xl font-black mb-2 relative z-10">Sua Voz no LunaMed</h2>
           <p className="text-blue-100 text-sm font-medium relative z-10 max-w-lg">
             Sua opinião vai direcionar o desenvolvimento dos novos módulos. Responda com sinceridade (sua identidade não será registrada).
           </p>
@@ -164,7 +164,7 @@ const SurveyView: React.FC<SurveyViewProps> = ({ onBack, onSaveResult }) => {
           </div>
           <h3 className="text-lg font-black text-[#003366] mb-2 relative z-10">3. Recomendação Institucional</h3>
           <p className="text-sm text-gray-500 font-medium mb-8 relative z-10">
-            Em uma escala de 0 a 10, o quanto você recomendaria o Luna MedClass para um calouro do próximo semestre?
+            Em uma escala de 0 a 10, o quanto você recomendaria o LunaMed para um calouro do próximo semestre?
           </p>
           
           <div className="flex flex-wrap gap-2 justify-center relative z-10">

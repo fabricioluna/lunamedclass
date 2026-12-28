@@ -2819,7 +2819,7 @@ Plano completo no Claude Doc "Luna MedClass: plano de reorganização". Etapas: 
 
 - **Decisões:** OSCE estático (ordenar ações certas entre distratores) é o padrão de todas as HabMed. O Laboratório
   Virtual sai sem conversão das práticas. UC, UCCG e IESC ficam com simulado teórico e materiais. Referências sai.
-- **Etapas 1 e 2 (código pronto, publicar só com o ok do usuário):**
+- **Etapas 1 e 2 (publicadas em 2026-12-21, PR #27):**
   - Admin de 16 para 9 abas. Saíram feature flags, Research Analytics, referências, trava por simulador, casos de Teste
     da IA e os botões que apagavam o banco ou as notas de todos. `config/featureFlags`, `config/simulatorAccess` e
     `osceAnalytics` continuam no Firestore, sem leitor no app.
@@ -2828,6 +2828,11 @@ Plano completo no Claude Doc "Luna MedClass: plano de reorganização". Etapas: 
   - RPG Guiado: 21 estações arquivadas no banco, sem rota. `GuidedRpgView` fica no código para poder voltar.
   - Motores antigos `rpg`/`ai` removidos da tela. `/api/chat` e as funções dele em `aiService` ainda existem, sem uso.
   - Links antigos (`/lab`, `/referencias`, `/osce/configurar/*`, `/simulators/:tipo`) redirecionam.
+- **Etapa 3 (2026-12-28, publicar só com o ok do usuário):** o nome passa a ser **LunaMed** (o endereço do site não muda).
+  - `/` virou a entrada pública com as duas portas; a escolha de período foi para `/fms`; `/vip` é a vitrine pública.
+  - Congressos e teste de especialidade passam a exigir login e VIP (só na tela: o conteúdo é estático, vai no JavaScript).
+  - Quem se cadastra pela porta VIP não informa período. Ao entrar em `/fms`, o app pede (não conta como troca).
+  - `public/logo.png` é uma adaptação provisória do logo antigo.
 - **Depois que o Lab for apagado:** remover `labService`, `labErase`, `AdminLabErase`, o 3D (`AnatomyViewer`,
   `anatomyMarkers`, `three`) e as regras de `labSimulations`, `anatomyModels`, `lab_images` e `lab_models`.
 

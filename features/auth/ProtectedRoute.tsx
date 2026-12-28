@@ -6,7 +6,14 @@ import PeriodOnboardingView from './PeriodOnboardingView';
 
 // RECEPÇÃO VIRTUAL / GATEWAY ACOLHEDOR: decide entre tela de carregamento, onboarding de
 // período, formulário de login/cadastro ou liberar a rota protegida de fato.
-const ProtectedRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
+// askPeriod: só a área dos alunos FMS precisa do período; `area` é o nome da porta na tela de login.
+interface ProtectedRouteProps {
+  children: ReactNode;
+  askPeriod?: boolean;
+  area?: string;
+}
+
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, askPeriod = true, area }) => {
   const { currentUser, userProfile, isLoadingAuth, loginWithGoogle, loginWithEmail, registerWithEmail, resetPassword, updateUserPeriod } = useAuth();
   const { periods } = useData();
 
@@ -39,9 +46,9 @@ const ProtectedRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
         await loginWithEmail(email, password);
       } else {
         if (!name.trim()) throw new Error('O nome é obrigatório para o seu prontuário acadêmico.');
-        if (!selectedPeriod) throw new Error('A seleção de período é obrigatória para a liberação de disciplinas.');
+        if (askPeriod && !selectedPeriod) throw new Error('A seleção de período é obrigatória para a liberação de disciplinas.');
         if (password !== confirmPassword) throw new Error('As senhas digitadas não coincidem.');
-        await registerWithEmail(name, email, password, selectedPeriod);
+        await registerWithEmail(name, email, password, askPeriod ? selectedPeriod : undefined);
       }
     } catch (err) {
       console.error(err);
@@ -73,7 +80,7 @@ const ProtectedRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
     );
   }
 
-  if (currentUser && userProfile && !userProfile.periodId && userProfile.role === 'student') {
+  if (askPeriod && currentUser && userProfile && !userProfile.periodId && userProfile.role === 'student') {
     return (
       <PeriodOnboardingView
         periods={periods}
@@ -94,6 +101,8 @@ const ProtectedRoute: React.FC<{ children: ReactNode }> = ({ children }) => {
   if (!currentUser) {
     return (
       <LoginView
+        area={area}
+        askPeriod={askPeriod}
         periods={periods}
         isLoginMode={isLoginMode}
         isResetMode={isResetMode}
