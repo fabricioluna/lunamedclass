@@ -18,10 +18,11 @@ const AdminPeriods: React.FC<AdminPeriodsProps> = ({ periods, onUpdateIcon, onUp
   const draftFor = (period: Period) =>
     drafts[period.id] ?? { icon: period.icon || '', crest: period.crest || '' };
 
-  const setDraft = (periodId: string, patch: Partial<{ icon: string; crest: string }>) => {
+  // O rascunho parte do que está gravado: começar em branco apagava o emoji de quem só mexia no brasão.
+  const setDraft = (period: Period, patch: Partial<{ icon: string; crest: string }>) => {
     setDrafts(prev => ({
       ...prev,
-      [periodId]: { ...(prev[periodId] ?? { icon: '', crest: '' }), ...patch },
+      [period.id]: { ...(prev[period.id] ?? { icon: period.icon || '', crest: period.crest || '' }), ...patch },
     }));
   };
 
@@ -103,7 +104,7 @@ const AdminPeriods: React.FC<AdminPeriodsProps> = ({ periods, onUpdateIcon, onUp
               <input
                 type="text"
                 value={draft.icon}
-                onChange={e => setDraft(period.id, { icon: e.target.value })}
+                onChange={e => setDraft(period, { icon: e.target.value })}
                 placeholder="Emoji"
                 className="w-full md:w-24 p-3 bg-white rounded-xl text-center text-xl outline-none border-2 border-transparent focus:border-[#D4A017]"
                 disabled={isSaving}
@@ -112,7 +113,7 @@ const AdminPeriods: React.FC<AdminPeriodsProps> = ({ periods, onUpdateIcon, onUp
               <input
                 type="text"
                 value={draft.crest}
-                onChange={e => setDraft(period.id, { crest: e.target.value })}
+                onChange={e => setDraft(period, { crest: e.target.value })}
                 placeholder="Brasão: /turma8.jpg ou https://... (vazio = usa o emoji)"
                 className="flex-1 p-3 bg-white rounded-xl font-bold text-xs outline-none border-2 border-transparent focus:border-[#D4A017]"
                 disabled={isSaving}
@@ -120,7 +121,7 @@ const AdminPeriods: React.FC<AdminPeriodsProps> = ({ periods, onUpdateIcon, onUp
 
               {period.crest && (
                 <button
-                  onClick={() => setDraft(period.id, { crest: '' })}
+                  onClick={() => setDraft(period, { crest: '' })}
                   title="Tirar o brasão (volta a usar o emoji)"
                   className="text-gray-300 hover:text-red-500 transition-colors p-2 shrink-0"
                   disabled={isSaving}
