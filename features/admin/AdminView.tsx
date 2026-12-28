@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Question, OsceStation, LabSimulation, QuizResult, AcademicUnit } from '../../types';
-import { BarChart3, FileText, ClipboardList, Stethoscope, Lock, ShieldAlert, Tags, Shield, UserCog, Bot, Trash2 } from 'lucide-react';
+import { Question, QuestionReport, OsceStation, LabSimulation, QuizResult, AcademicUnit } from '../../types';
+import { BarChart3, FileText, ClipboardList, Stethoscope, Lock, ShieldAlert, Tags, Shield, UserCog, Bot, Trash2, Home, Crown, Flag } from 'lucide-react';
 
 import { useData } from '../../contexts/DataContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -11,6 +11,8 @@ import * as osceService from '../../services/osceService';
 import * as labService from '../../services/labService';
 import * as resultsService from '../../services/resultsService';
 import * as configService from '../../services/configService';
+import { subscribeToReports } from '../../services/reportsService';
+import { isClassified } from '../../utils/classification';
 import { isCountedResultType } from '../../utils/resultsPolicy';
 
 import AdminStats from './components/AdminStats';
@@ -26,8 +28,11 @@ import AdminSubareas from './components/AdminSubareas';
 import AdminClassify from './components/AdminClassify';
 import AdminPeriods from './components/AdminPeriods';
 import AdminUserAccess from './components/AdminUserAccess';
+import AdminOverview from './components/AdminOverview';
+import AdminReports from './components/AdminReports';
+import AdminBank from './components/AdminBank';
 
-type AdminTab = 'users' | 'stats' | 'access' | 'periods' | 'classification' | 'questions' | 'osce' | 'materials' | 'plantao' | 'lab';
+type AdminTab = 'overview' | 'bank' | 'reports' | 'users' | 'stats' | 'access' | 'periods' | 'classification' | 'questions' | 'osce' | 'materials' | 'plantao' | 'lab';
 
 interface AdminViewProps {
   onBack: () => void;
@@ -37,13 +42,14 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
   const { periods, disciplines, subareasConhecimento } = useData();
   const { isAdmin, isLoadingAuth } = useAuth();
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('users');
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
 
   const [adminQuestions, setAdminQuestions] = useState<Question[]>([]);
   const [adminOsceStations, setAdminOsceStations] = useState<OsceStation[]>([]);
   const [adminLabSimulations, setAdminLabSimulations] = useState<LabSimulation[]>([]);
   const [adminQuizResults, setAdminQuizResults] = useState<QuizResult[]>([]);
   const [adminRequests, setAdminRequests] = useState<PeriodRequest[]>([]);
+  const [adminReports, setAdminReports] = useState<QuestionReport[]>([]);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -54,6 +60,7 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
       labService.subscribeToLabSimulations(setAdminLabSimulations),
       resultsService.subscribeToAllResults(setAdminQuizResults),
       adminService.subscribeToPeriodRequests(setAdminRequests),
+      subscribeToReports(setAdminReports),
     ];
 
     return () => unsubscribes.forEach(unsub => unsub());
@@ -143,9 +150,10 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
   }
 
   const pendingRequests = adminRequests.filter(r => r.status === 'pending');
+  const openReports = adminReports.filter(r => r.status === 'open').length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-12 print:p-0 print:m-0">
+    <div className="w-full max-w-7xl mx-auto px-4 py-12 print:p-0 print:m-0">
 
       <div className="flex flex-col md:flex-row justify-between items-center mb-10 border-b pb-8 gap-4 print:hidden">
         <div className="flex items-center gap-4">
@@ -159,11 +167,14 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
 
       <nav className="flex flex-wrap gap-2 mb-12 print:hidden">
         {([
+          { id: 'overview', label: 'Visão geral', icon: <Home size={16}/> },
           { id: 'users', label: `Usuários${pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}`, icon: <UserCog size={16}/> },
           { id: 'stats', label: 'Estatísticas', icon: <BarChart3 size={16}/> },
           { id: 'questions', label: 'Questões', icon: <FileText size={16}/> },
+          { id: 'bank', label: 'Banco VIP', icon: <Crown size={16}/> },
           { id: 'osce', label: 'OSCE', icon: <Stethoscope size={16}/> },
           { id: 'materials', label: 'Materiais', icon: <ClipboardList size={16}/> },
+          { id: 'reports', label: `Erros reportados${openReports > 0 ? ` (${openReports})` : ''}`, icon: <Flag size={16}/> },
           { id: 'periods', label: 'Períodos', icon: <Shield size={16}/> },
           { id: 'access', label: 'Acessos', icon: <Lock size={16}/> },
           { id: 'classification', label: 'Classificação', icon: <Tags size={16}/> },
@@ -184,6 +195,23 @@ const AdminView: React.FC<AdminViewProps> = ({ onBack }) => {
       </nav>
 
       {/* RENDERIZAÇÃO DOS COMPONENTES */}
+
+      {activeTab === 'overview' && (
+        <AdminOverview
+          openReports={openReports}
+          pendingRequests={pendingRequests.length}
+          unclassified={adminQuestions.filter(q => !isClassified(q, subareasConhecimento)).length}
+          questions={adminQuestions}
+          stations={adminOsceStations}
+          disciplines={disciplines}
+          periods={periods}
+          onOpen={setActiveTab}
+        />
+      )}
+
+      {activeTab === 'bank' && <AdminBank subareas={subareasConhecimento} />}
+
+      {activeTab === 'reports' && <AdminReports reports={adminReports} disciplines={disciplines} />}
 
       {activeTab === 'stats' && (
         <AdminStats

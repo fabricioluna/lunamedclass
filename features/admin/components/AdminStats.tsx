@@ -2,7 +2,7 @@ import React, { useMemo, useState, useEffect } from 'react';
 import { QuizResult, Question, LabSimulation, SimulationInfo, FirebaseTimestamp } from '../../../types';
 import { TrendingUp, Layers, AlertTriangle, FileDown, Trash2, CalendarDays, ChevronDown, CheckSquare } from 'lucide-react';
 import { PERIODS } from '../../../data/periods';
-import { isCountedResultType } from '../../../utils/resultsPolicy';
+import { isCountedResultType, isGradeResult } from '../../../utils/resultsPolicy';
 
 // IMPORTAÇÕES DO SERVICE PARA DELETAR RESULTADOS ESPECÍFICOS
 import { deleteResult, deleteResults } from '../../../services/resultsService';
@@ -159,7 +159,15 @@ const AdminStats: React.FC<AdminStatsProps> = ({
     const sessionTracker = new Set<string>();
     let historicalFullSims = 0;
 
+    let osceGradeSum = 0;
+    let osceCount = 0;
+
     filteredResults.forEach(qr => {
+      if (isGradeResult(qr.type)) {
+        osceGradeSum += qr.score;
+        osceCount++;
+        return;
+      }
       const qTotal = qr.total || 1;
       totalQuestionsAnswered += qTotal;
       totalCorrectAnswers += (qr.score || 0);
@@ -210,7 +218,8 @@ const AdminStats: React.FC<AdminStatsProps> = ({
       }
     });
 
-    const totalSimulations = sessionTracker.size + historicalFullSims;
+    const totalSimulations = sessionTracker.size + historicalFullSims + osceCount;
+    const osceAverage = osceCount > 0 ? (osceGradeSum / osceCount).toFixed(1).replace('.', ',') : null;
     const globalAccuracy = totalQuestionsAnswered > 0 ? Math.round((totalCorrectAnswers / totalQuestionsAnswered) * 100) : 0;
     
     const avgTimePerQuestion = timeEntriesCount > 0 ? Math.round(totalTimeSpentSecs / timeEntriesCount) : 0;
@@ -259,7 +268,7 @@ const AdminStats: React.FC<AdminStatsProps> = ({
 
     return { 
       rawResults: filteredResults, 
-      totalSimulations, totalQuestionsAnswered, globalAccuracy, avgTimeFormatted, 
+      osceCount, osceAverage, totalSimulations, totalQuestionsAnswered, globalAccuracy, avgTimeFormatted, 
       masteredThemes, attentionThemes, criticalThemes, hardestQuestions, temporalTrend 
     };
   }, [quizResults, questions, labSimulations, filterPeriods, filterDiscs, filterTypes, filterUnits, selectedQuizzes, startDate, endDate, disciplines, availableStatTitles.length]);
@@ -303,7 +312,7 @@ const AdminStats: React.FC<AdminStatsProps> = ({
 
     const periodName = filterPeriods.length === 0 ? 'Todos os Períodos' : filterPeriods.map(id => PERIODS.find(r => r.id === id)?.name).filter(Boolean).join(', ');
     const discName = filterDiscs.length === 0 ? 'Todas as Disciplinas' : filterDiscs.map(id => disciplines.find(d => d.id === id)?.title).filter(Boolean).join(', ');
-    const typeName = filterTypes.length === 0 ? 'Todas as Modalidades' : filterTypes.map(t => t === 'teorico' ? 'Teórico' : t === 'laboratorio' ? 'Lab Virtual' : 'OSCE Clínico').join(', ');
+    const typeName = filterTypes.length === 0 ? 'Todas as Modalidades' : filterTypes.map(t => t === 'teorico' ? 'Teórico' : t === 'laboratorio' ? 'Flashcards' : 'OSCE').join(', ');
     const unitName = filterUnits.length === 0 ? 'Geral (N1 + N2)' : filterUnits.map(u => `Unidade ${u}`).join(', ');
 
     const quizFilterLabel = selectedQuizzes.length === availableStatTitles.length 
@@ -382,7 +391,11 @@ const AdminStats: React.FC<AdminStatsProps> = ({
     doc.text(`• Aproveitamento (Nota Média): ${analytics.globalAccuracy}%`, 110, metricsY + 6);
     doc.text(`• Pacing (Tempo Médio/Questão): ${analytics.avgTimeFormatted}`, 110, metricsY + 11);
 
-    let currentY = metricsY + 18;
+    if (analytics.osceAverage) {
+      doc.text(`• OSCE: nota média ${analytics.osceAverage} em ${analytics.osceCount} execuções`, 14, metricsY + 16);
+    }
+
+    let currentY = metricsY + (analytics.osceAverage ? 23 : 18);
 
     const themeBody = [
       ...analytics.criticalThemes.map(t => [t.theme, t.total, `${t.accuracy}%`, 'Crítico']),
@@ -626,8 +639,8 @@ const AdminStats: React.FC<AdminStatsProps> = ({
                  <div className="p-2">
                     {[
                       { id: 'teorico', label: 'Teórico' },
-                      { id: 'laboratorio', label: 'Lab Virtual' },
-                      { id: 'osce', label: 'OSCE' }
+                      { id: 'laboratorio', label: 'Flashcards' },
+                      { id: 'osce-estatico', label: 'OSCE' }
                     ].filter(type => isCountedResultType(type.id as QuizResult['type'])).map(type => (
                       <label key={type.id} className="flex items-center gap-3 p-3 hover:bg-gray-50 rounded-xl cursor-pointer transition-colors">
                          <input type="checkbox" checked={filterTypes.includes(type.id)} onChange={(e) => {
@@ -723,6 +736,7 @@ const AdminStats: React.FC<AdminStatsProps> = ({
            <div className="absolute -right-4 -bottom-4 text-6xl opacity-10">📝</div>
            <p className="text-[9px] font-black uppercase tracking-widest opacity-60 mb-2">Simulados Feitos</p>
            <h4 className="text-5xl font-black">{analytics.totalSimulations}</h4>
+           {analytics.osceAverage && <p className="mt-2 text-xs text-blue-100">OSCE: nota média {analytics.osceAverage} em {analytics.osceCount}</p>}
         </div>
         <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm relative overflow-hidden">
            <div className="absolute -right-4 -bottom-4 text-6xl opacity-5">✅</div>

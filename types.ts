@@ -32,6 +32,9 @@ export interface QuizDetail {
   isCorrect: boolean;
   theme: string;
   sessionId?: string;
+  // Classificação da questão no momento da resposta: alimenta o desempenho por área.
+  areaId?: string;
+  subareaId?: string;
 }
 
 export interface Question {
@@ -116,6 +119,8 @@ export interface AIChatResponse {
 export interface StaticOsceStep {
   action: string;
   why?: string;
+  // Passos seguidos com o mesmo grupo podem ser feitos em qualquer ordem entre si.
+  group?: string;
   critical?: boolean; // Só destaca em vermelho se esquecido — não limita a nota (decisão 6.17)
 }
 
@@ -274,31 +279,10 @@ export interface QuizResult {
   discipline?: string;
   unit?: AcademicUnit; // Estatística vinculada à unidade correta
   quizTitle?: string; 
-  type?: 'teorico' | 'laboratorio' | 'osce' | 'osce-rpg' | 'osce-estatico';
+  type?: 'teorico' | 'laboratorio' | 'osce' | 'osce-rpg' | 'osce-estatico' | 'banco';
   timeSpent?: number; 
   details?: QuizDetail[]; 
   createdAt?: FirebaseTimestamp; 
-}
-
-// === NOVO: INTERFACE DE ANALYTICS (OBSERVATÓRIO CIENTÍFICO) ===
-export interface AnalyticsResult {
-  id?: string;
-  firebaseId?: string;
-  studentId?: string;
-  disciplineId?: string;
-  unit?: AcademicUnit; // Permite ao admin avaliar lacunas N1 vs N2 separadamente
-  theme?: string;
-  stationTitle?: string;
-  quizTitle?: string;
-  mode?: 'clinical' | 'static-cloud' | 'rpg' | 'ai';
-  grade?: number;
-  timeSpent?: number;
-  isFatalError?: boolean;
-  date?: string;
-  completedAt?: FirebaseTimestamp;
-  fullDecisionPath?: Array<{ choice: string; [key: string]: unknown }>;
-  userSequence?: string[];
-  createdAt?: FirebaseTimestamp;
 }
 
 export interface ReferenceMaterial {
@@ -420,4 +404,58 @@ export interface MedicalEvent {
   registrationPeriod: string;
   submissionPeriod: string;
   link: string;
+}
+
+// === BANCO DE QUESTÕES VIP (Enamed e residência) ===
+// Produto separado das questões das disciplinas (`Question`): toda questão passa por revisão antes
+// de ser publicada e só o publicado chega ao aluno. Regras em utils/questionBank.ts.
+export type BankQuestionStatus = 'draft' | 'published' | 'suspended';
+export type BankQuestionType = 'diagnosis' | 'management' | 'exam' | 'concept';
+export type BankDifficulty = 1 | 2 | 3;
+
+export interface BankReference {
+  text: string;
+  year: number | null;
+  url?: string;
+}
+
+export interface BankQuestion {
+  id: string;
+  status: BankQuestionStatus;
+  // Sobe quando a correção muda o gabarito ou o sentido: quem já respondeu volta a vê-la como inédita.
+  version: number;
+  areaId: string;
+  subareaId: string;
+  theme: string;
+  type: BankQuestionType;
+  difficulty: BankDifficulty;
+  q: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+  optionNotes: string[]; // por que cada alternativa está errada; a posição da correta fica vazia
+  references: BankReference[];
+  image?: string;
+  aiAssisted: boolean;
+  reviewedBy?: string;
+  reviewedAt?: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+// === AVISOS DE ERRO DOS ALUNOS ===
+export type ReportSource = 'bank' | 'discipline' | 'osce';
+export type ReportReason = 'answer' | 'text' | 'outdated' | 'image' | 'other';
+
+export interface QuestionReport {
+  id: string;
+  userId: string;
+  source: ReportSource;
+  itemId: string;
+  itemText: string; // começo do enunciado, para o admin reconhecer sem abrir
+  disciplineId?: string;
+  reason: ReportReason;
+  comment: string;
+  status: 'open' | 'resolved';
+  createdAt: number;
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Question } from '../types';
 import { ArrowLeft, ArrowRight, Scissors, SkipForward, LayoutGrid, X } from 'lucide-react';
+import ReportButton from './ReportButton';
 import { parseExplanation } from '../utils/explanationParser';
 
 export interface QuizProgressState {
@@ -381,6 +382,9 @@ const InteractiveQuiz: React.FC<InteractiveQuizProps> = ({ questions, onFinish, 
                     </div>
                   );
                 })()}
+                <div className="mt-5">
+                  <ReportButton key={q.id} source="discipline" itemId={q.id} itemText={q.q} disciplineId={q.disciplineId} />
+                </div>
               </div>
             )}
           </div>

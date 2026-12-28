@@ -12,6 +12,9 @@
 // subsequência comum (LCS) entre o que o aluno fez e o gabarito: o esquecimento custa só o
 // próprio passo.
 //
+// Passos vizinhos do mesmo grupo podem ser feitos em qualquer ordem entre si (ex.: conferir nome e
+// conferir data de nascimento). Antes de comparar, o grupo é posto na ordem em que o aluno fez.
+//
 // A comparação é pelo TEXTO do passo, não por índice de botão, porque um mesmo passo pode
 // aparecer várias vezes no gabarito (ex.: "Higienizar as mãos" 3x na desparamentação).
 
@@ -69,11 +72,30 @@ const longestCommonSubsequencePairs = (selected: string[], correct: string[]): [
   return pairs;
 };
 
-export function calculateOsceScore(correctSequence: string[], selectedSequence: string[]): OsceScoreResult {
+// Posições do gabarito com cada grupo rearrumado na ordem do aluno (passo não feito vai para o fim).
+const arrangeGroups = (correct: string[], groups: (string | undefined)[], selected: string[]): number[] => {
+  const order: number[] = [];
+  for (let start = 0; start < correct.length; ) {
+    let end = start + 1;
+    while (groups[start] && end < correct.length && groups[end] === groups[start]) end++;
+    const block = Array.from({ length: end - start }, (_, i) => start + i);
+    const doneAt = (pos: number) => {
+      const at = selected.indexOf(correct[pos]);
+      return at === -1 ? selected.length : at;
+    };
+    order.push(...(block.length > 1 ? block.sort((a, b) => doneAt(a) - doneAt(b)) : block));
+    start = end;
+  }
+  return order;
+};
+
+export function calculateOsceScore(correctSequence: string[], selectedSequence: string[], groups: (string | undefined)[] = []): OsceScoreResult {
   const selections: SelectionAssessment[] = selectedSequence.map((action) => ({ action, status: 'wrong' }));
   const fulfilled = new Array<boolean>(correctSequence.length).fill(false);
 
-  for (const [userPos, correctPos] of longestCommonSubsequencePairs(selectedSequence, correctSequence)) {
+  const arranged = arrangeGroups(correctSequence, groups, selectedSequence);
+  for (const [userPos, arrangedPos] of longestCommonSubsequencePairs(selectedSequence, arranged.map((pos) => correctSequence[pos]))) {
+    const correctPos = arranged[arrangedPos];
     selections[userPos] = { action: selectedSequence[userPos], status: 'in-order', expectedPosition: correctPos };
     fulfilled[correctPos] = true;
   }

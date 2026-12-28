@@ -113,8 +113,9 @@ await check('Admin escreve em config/disciplines', async () => {
 });
 
 // === OSCE STATIONS — público de propósito (item 6.16): os 3 modos rodam sem login ===
-await check('Visitante anônimo LÊ osceStations (pública por design, item 6.16)', async () => {
-  await assertSucceeds(getDoc(doc(asAnon, 'osceStations', 'osce1')));
+await check('Visitante anônimo NÃO lê osceStations; aluno com conta lê', async () => {
+  await assertFails(getDoc(doc(asAnon, 'osceStations', 'osce1')));
+  await assertSucceeds(getDoc(doc(asStudentA, 'osceStations', 'osce1')));
 });
 await check('Visitante anônimo NÃO escreve em osceStations', async () => {
   await assertFails(setDoc(doc(asAnon, 'osceStations', 'osce1'), { title: 'Hackeado' }));
@@ -810,6 +811,85 @@ await check('Plantão: limite muda pelo admin (config/plantao), aluno não muda'
 await check('Plantão: admin zera a cota', async () => {
   await assertSucceeds(deleteDoc(plantaoUsageRef(asAdmin, STUDENT_H)));
   await assertSucceeds(getDoc(attRef(asAdmin, STUDENT_F, 1)));
+});
+
+// === BANCO DE QUESTÕES VIP ===
+const BANK_VIP = 'bank_vip_uid';
+const BANK_EXPIRED = 'bank_expired_uid';
+const asBankVip = testEnv.authenticatedContext(BANK_VIP).firestore();
+const asNeverVip = testEnv.authenticatedContext('never_vip_uid').firestore();
+const asBankExpired = testEnv.authenticatedContext(BANK_EXPIRED).firestore();
+await testEnv.withSecurityRulesDisabled(async (ctx) => {
+  const db = ctx.firestore();
+  const days = (n) => new Date(Date.now() + n * 86_400_000);
+  await setDoc(doc(db, 'vip', BANK_VIP), { validUntil: days(10) });
+  await setDoc(doc(db, 'vip', BANK_EXPIRED), { validUntil: days(-1) });
+  await setDoc(doc(db, 'bankQuestions', 'pub'), { status: 'published', q: 'x' });
+  await setDoc(doc(db, 'bankQuestions', 'draft'), { status: 'draft', q: 'x' });
+  await setDoc(doc(db, 'bankQuestions', 'susp'), { status: 'suspended', q: 'x' });
+  await setDoc(doc(db, 'bankIndex', 'current'), { entries: { pub: '1|clinica|clinica-cardiologia|exam|2|IAM' } });
+  await setDoc(doc(db, 'bankProgress', BANK_EXPIRED), { answers: { pub: '1|1|1|1|s' } });
+});
+await check('Banco: VIP lê o índice e a questão publicada', async () => {
+  await assertSucceeds(getDoc(doc(asBankVip, 'bankIndex', 'current')));
+  await assertSucceeds(getDoc(doc(asBankVip, 'bankQuestions', 'pub')));
+});
+await check('Banco: VIP NÃO lê rascunho nem suspensa, NÃO lista e NÃO escreve', async () => {
+  await assertFails(getDoc(doc(asBankVip, 'bankQuestions', 'draft')));
+  await assertFails(getDoc(doc(asBankVip, 'bankQuestions', 'susp')));
+  await assertFails(getDocs(collection(asBankVip, 'bankQuestions')));
+  await assertFails(getDocs(query(collection(asBankVip, 'bankQuestions'), where('status', '==', 'published'))));
+  await assertFails(setDoc(doc(asBankVip, 'bankQuestions', 'pub'), { status: 'published' }));
+  await assertFails(setDoc(doc(asBankVip, 'bankIndex', 'current'), { entries: {} }));
+});
+await check('Banco: visitante, aluno comum e VIP vencido NÃO leem', async () => {
+  for (const db of [asAnon, asNeverVip, asBankExpired]) {
+    await assertFails(getDoc(doc(db, 'bankQuestions', 'pub')));
+    await assertFails(getDoc(doc(db, 'bankIndex', 'current')));
+  }
+});
+await check('Banco: admin lista, grava e apaga', async () => {
+  await assertSucceeds(getDocs(collection(asAdmin, 'bankQuestions')));
+  await assertSucceeds(setDoc(doc(asAdmin, 'bankQuestions', 'nova'), { status: 'draft' }));
+  await assertSucceeds(deleteDoc(doc(asAdmin, 'bankQuestions', 'nova')));
+  await assertSucceeds(setDoc(doc(asAdmin, 'bankIndex', 'current'), { entries: { n: 'x' } }, { merge: true }));
+});
+await check('Banco: progresso é só do dono, e só VIP ativo grava', async () => {
+  const mine = (db, uid) => doc(db, 'bankProgress', uid);
+  await assertSucceeds(getDoc(mine(asBankVip, BANK_VIP)));
+  await assertSucceeds(setDoc(mine(asBankVip, BANK_VIP), { answers: { pub: '1|1|0|0|g' } }, { merge: true }));
+  await assertFails(setDoc(mine(asBankVip, BANK_VIP), { vip: true }, { merge: true }));
+  await assertFails(getDoc(mine(asStudentA, BANK_VIP)));
+  await assertFails(setDoc(mine(asBankVip, BANK_EXPIRED), { answers: {} }));
+  await assertSucceeds(getDoc(mine(asBankExpired, BANK_EXPIRED)));
+  await assertFails(setDoc(mine(asBankExpired, BANK_EXPIRED), { answers: {} }, { merge: true }));
+  await assertSucceeds(deleteDoc(mine(asBankExpired, BANK_EXPIRED)));
+});
+
+// === AVISOS DE ERRO ===
+const reportBy = (uid, itemId, extra = {}) => ({
+  userId: uid, source: 'discipline', itemId, itemText: 'Enunciado', reason: 'answer', comment: '', status: 'open', createdAt: Date.now(), ...extra,
+});
+const reportRef = (db, uid, itemId) => doc(db, 'questionReports', `${uid}_${itemId}`);
+await check('Aviso de erro: aluno envia um por questão e lê o próprio', async () => {
+  await assertSucceeds(getDoc(reportRef(asStudentA, STUDENT_A, 'q1')));
+  await assertSucceeds(setDoc(reportRef(asStudentA, STUDENT_A, 'q1'), reportBy(STUDENT_A, 'q1')));
+  await assertSucceeds(setDoc(reportRef(asStudentA, STUDENT_A, 'q2'), reportBy(STUDENT_A, 'q2', { source: 'osce', disciplineId: 'hm1' })));
+  await assertFails(setDoc(reportRef(asStudentA, STUDENT_A, 'q1'), reportBy(STUDENT_A, 'q1', { comment: 'de novo' })));
+});
+await check('Aviso de erro: NÃO em nome de outro, sem conta, já resolvido, com campo extra ou texto enorme', async () => {
+  await assertFails(setDoc(reportRef(asStudentB, STUDENT_A, 'q3'), reportBy(STUDENT_A, 'q3')));
+  await assertFails(setDoc(reportRef(asAnon, 'x', 'q3'), reportBy('x', 'q3')));
+  await assertFails(setDoc(reportRef(asStudentB, STUDENT_B, 'q3'), reportBy(STUDENT_B, 'outra')));
+  await assertFails(setDoc(reportRef(asStudentB, STUDENT_B, 'q3'), reportBy(STUDENT_B, 'q3', { status: 'resolved' })));
+  await assertFails(setDoc(reportRef(asStudentB, STUDENT_B, 'q3'), reportBy(STUDENT_B, 'q3', { extra: 1 })));
+  await assertFails(setDoc(reportRef(asStudentB, STUDENT_B, 'q3'), reportBy(STUDENT_B, 'q3', { comment: 'x'.repeat(1001) })));
+});
+await check('Aviso de erro: colega NÃO lê nem lista; admin lista e resolve', async () => {
+  await assertFails(getDoc(reportRef(asStudentB, STUDENT_A, 'q1')));
+  await assertFails(getDocs(collection(asStudentA, 'questionReports')));
+  await assertSucceeds(getDocs(collection(asAdmin, 'questionReports')));
+  await assertSucceeds(updateDoc(reportRef(asAdmin, STUDENT_A, 'q1'), { status: 'resolved' }));
 });
 
 await testEnv.cleanup();

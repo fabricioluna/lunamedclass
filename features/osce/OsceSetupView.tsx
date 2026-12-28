@@ -8,13 +8,17 @@ interface OsceSetupViewProps {
   selectedUnit: AcademicUnit; 
   onStart: (station: OsceStation) => void;
   onBack: () => void;
+  onStartExam: () => void;
+  initialTheme?: string; // vindo do resultado de um simulado: abre direto no tema mais fraco
 }
 
 const OsceSetupView: React.FC<OsceSetupViewProps> = ({ 
   discipline, 
   selectedUnit,
   onStart, 
-  onBack
+  onBack,
+  onStartExam,
+  initialTheme
 }) => {
   const [selectedTheme, setSelectedTheme] = useState<string | null>(null);
   
@@ -35,6 +39,7 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
         });
 
         setLocalStations(filteredStations);
+        if (initialTheme && filteredStations.some(s => s.theme === initialTheme)) setSelectedTheme(initialTheme);
       } catch (error) {
         console.error("Erro ao sincronizar as estações clínicas:", error);
       } finally {
@@ -43,7 +48,7 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
     };
 
     fetchStationsOnDemand();
-  }, [discipline.id, selectedUnit]);
+  }, [discipline.id, selectedUnit, initialTheme]);
   // ======================================================
 
   const handleSurpriseAll = () => {
@@ -129,6 +134,14 @@ const OsceSetupView: React.FC<OsceSetupViewProps> = ({
                     </div>
                   </div>
                   <div className="font-black text-2xl opacity-0 group-hover:opacity-100 group-hover:translate-x-2 transition-all">→</div>
+                </button>
+
+                <button
+                  onClick={onStartExam}
+                  className="sm:col-span-2 p-6 rounded-[1.5rem] border-2 border-[#003366] text-left hover:border-[#D4A017] hover:shadow-md transition-all"
+                >
+                  <h3 className="text-lg font-black uppercase tracking-tight text-[#003366]">Modo prova</h3>
+                  <p className="mt-1 text-sm text-gray-600">Várias estações seguidas, com tempo em cada uma e correção só no fim.</p>
                 </button>
 
                 {discipline.themes.map(theme => {

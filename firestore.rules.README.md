@@ -23,6 +23,10 @@ Este arquivo é a primeira vez que essas regras existem como código.
 | `osceAnalytics` | só cria | tudo | — |
 | `periodRequests` | só cria, com o próprio `userId` e `status: "pending"` | tudo | — |
 | `surveys` | só cria | leitura | só cria |
+| `bankQuestions` | só VIP, uma publicada por vez (sem listar) | tudo | — |
+| `bankIndex` | só VIP, leitura | tudo | — |
+| `bankProgress/{uid}` | só o próprio (gravar exige VIP) | — | — |
+| `questionReports` | cria um por item | tudo | — |
 
 ## Diferença estrutural em relação ao RTDB
 

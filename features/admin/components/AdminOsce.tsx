@@ -28,6 +28,8 @@ const STATIC_TEMPLATE = [
     steps: [
       { action: 'Primeiro passo, na ordem certa', why: 'Por que este passo vem aqui', critical: true },
       { action: 'Segundo passo', why: 'Por que' },
+      { action: 'Passo que pode trocar de lugar com o próximo', why: 'Por que', group: 'conferência' },
+      { action: 'Passo do mesmo grupo: a ordem entre os dois não tira ponto', why: 'Por que', group: 'conferência' },
     ],
     distractors: [{ action: 'Ação errada plausível', why: 'Por que está errada' }],
     checklist: ['(opcional) critério de avaliação exibido no resultado'],
@@ -75,7 +77,7 @@ const ImportPreviewItem = ({ item }: { item: ParsedOsceItem }) => {
           <summary className="text-[9px] font-black uppercase tracking-widest cursor-pointer opacity-80">Ver gabarito</summary>
           <ol className="mt-2 space-y-1 list-decimal list-inside text-[11px]">
             {steps.steps.map((s, i) => (
-              <li key={i}>{s.action}{s.critical && <span className="text-red-200 font-black"> (crítico)</span>}</li>
+              <li key={i}>{s.action}{s.critical && <span className="text-red-200 font-black"> (crítico)</span>}{s.group && <span className="opacity-70"> (ordem livre: {s.group})</span>}</li>
             ))}
           </ol>
           {steps.distractors.length > 0 && (

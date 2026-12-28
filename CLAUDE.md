@@ -12,7 +12,7 @@ Guia de padrões para quem (humano ou IA) for tocar este código. Não é um tou
 1. **Nenhum componente ou view importa `firebase` diretamente.** Toda leitura/escrita passa
    por `services/*Service.ts` (um arquivo por domínio: `authService`, `configService`,
    `questionsService`, `osceService`, `labService`, `materialsService`, `resultsService`,
-   `surveyService`, `adminService`, `storageService`). Verificar com:
+   `surveyService`, `adminService`, `storageService`, `bankService`, `reportsService`). Verificar com:
    ```bash
    grep -r "from '.*firebase'" views/ components/ features/
    ```

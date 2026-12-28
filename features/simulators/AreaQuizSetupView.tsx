@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Question } from '../../types';
-import { fetchQuestionsOnce } from '../../services/questionsService';
+import { fetchQuestionsByArea } from '../../services/questionsService';
 import { useData } from '../../contexts/DataContext';
 
 interface AreaQuizSetupViewProps {
@@ -29,10 +29,10 @@ const AreaQuizSetupView: React.FC<AreaQuizSetupViewProps> = ({ areaId, areaLabel
     let cancelled = false;
     setIsFetching(true);
     setSelectedSubareaIds([]);
-    fetchQuestionsOnce()
-      .then((all) => {
+    fetchQuestionsByArea(areaId)
+      .then((found) => {
         if (cancelled) return;
-        setAreaQuestions(all.filter((q) => q.areaConhecimentoId === areaId));
+        setAreaQuestions(found);
       })
       .catch((error) => {
         console.error('Erro ao buscar questões da área de conhecimento:', error);

@@ -3,10 +3,9 @@ import {
   collection, doc, onSnapshot, deleteDoc,
   addDoc, query, where, writeBatch, serverTimestamp,
 } from 'firebase/firestore';
-import { QuizResult, AnalyticsResult, FirebaseTimestamp } from '../types';
+import { QuizResult, FirebaseTimestamp } from '../types';
 
 const resultsCollection = collection(firestoreDB, 'quizResults');
-const analyticsCollection = collection(firestoreDB, 'osceAnalytics');
 
 const toResult = (d: { id: string; data: () => Record<string, unknown> }): QuizResult =>
   ({ id: d.id, ...(d.data() as Omit<QuizResult, 'id'>) });
@@ -48,8 +47,4 @@ export const deleteResults = async (ids: string[]) => {
   const batch = writeBatch(firestoreDB);
   ids.forEach((id) => batch.delete(doc(firestoreDB, 'quizResults', id)));
   await batch.commit();
-};
-
-export const saveOsceAnalytics = async (analytics: Omit<AnalyticsResult, 'firebaseId' | 'createdAt'>) => {
-  await addDoc(analyticsCollection, { ...analytics, createdAt: serverTimestamp() });
 };

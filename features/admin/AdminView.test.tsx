@@ -10,7 +10,7 @@ vi.mock('../../firebase', () => ({ default: {}, firestoreDB: {}, auth: {} }));
 vi.mock('firebase/firestore', async (original) => ({
   ...(await original<object>()),
   collection: () => ({}), doc: () => ({}), query: () => ({}), where: () => ({}), orderBy: () => ({}), limit: () => ({}),
-  getDocs: async () => ({ docs: [], empty: true, size: 0 }), getDoc: async () => ({ exists: () => false, data: () => undefined }),
+  getDocs: async () => ({ docs: [], empty: true, size: 0 }), getCountFromServer: async () => ({ data: () => ({ count: 0 }) }), getDoc: async () => ({ exists: () => false, data: () => undefined }),
   onSnapshot: () => () => {},
 }));
 vi.mock('../../services/labService', () => ({
@@ -22,7 +22,7 @@ vi.mock('../../contexts/DataContext', () => ({
   useData: () => ({ periods: PERIODS, disciplines: [], areasConhecimento: [], subareasConhecimento: [] }),
 }));
 
-const TABS = ['Usuários', 'Estatísticas', 'Questões', 'OSCE', 'Materiais', 'Períodos', 'Acessos', 'Classificação', 'Plantão Virtual'];
+const TABS = ['Visão geral', 'Usuários', 'Estatísticas', 'Questões', 'Banco VIP', 'OSCE', 'Materiais', 'Erros reportados', 'Períodos', 'Acessos', 'Classificação', 'Plantão Virtual'];
 const tabNames = () => [...screen.getByRole('navigation').querySelectorAll('button')].map((b) => b.textContent?.trim());
 
 describe('AdminView', () => {

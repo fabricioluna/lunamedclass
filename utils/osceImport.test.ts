@@ -51,6 +51,15 @@ describe('parseOsceImport — estático', () => {
     expect(s.distractors).toEqual([{ action: 'Propé', why: 'Não recomendado' }]);
   });
 
+  it('lê o grupo de ordem livre e avisa quando ele não faz efeito', () => {
+    const step = (action: string, group?: string) => ({ action, group });
+    const good = parseOne({ ...staticItem, steps: [step('a'), step('b', 'g'), step('c', 'g')] });
+    expect((good.station as StaticOsceStation).steps?.map((s) => s.group)).toEqual([undefined, 'g', 'g']);
+    expect(good.warnings).toEqual([]);
+    expect(parseOne({ ...staticItem, steps: [step('a', 'g'), step('b'), step('c', 'g')] }).warnings).toEqual([expect.stringMatching(/um depois do outro/)]);
+    expect(parseOne({ ...staticItem, steps: [step('a', 'g'), step('b')] }).warnings).toEqual([expect.stringMatching(/um passo só/)]);
+  });
+
   it('tema e unidade por estação sobrepõem o padrão da tela', () => {
     const s = parseOne({ ...staticItem, theme: 'Sinais Vitais', unit: 'N2' }).station as StaticOsceStation;
     expect(s.theme).toBe('Sinais Vitais');

@@ -1,5 +1,5 @@
 import { firestoreDB } from '../firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocs, query, setDoc, where } from 'firebase/firestore';
 import { postSimulado, type SimAiResult } from './aiModelsService';
 import { monthKey, parsePlantaoLimit } from '../utils/plantao';
 import type { SimHistory, SimNote } from '../utils/simComparison';
@@ -80,4 +80,11 @@ export const fetchOwnPlantaoUsage = async (uid: string): Promise<number> => {
   const snap = await getDoc(doc(firestoreDB, 'plantaoUsage', `${uid}_${monthKey(new Date())}`));
   const count = snap.exists() ? snap.data().count : 0;
   return typeof count === 'number' ? count : 0;
+};
+
+// Só o admin consegue listar (firestore.rules): atendimentos de todos os alunos no mês e o custo.
+export const fetchMonthSummary = async (now: Date): Promise<{ attendances: number; costUsd: number }> => {
+  const snap = await getDocs(query(collection(firestoreDB, 'plantaoAttendances'), where('month', '==', monthKey(now))));
+  const micro = snap.docs.reduce((sum, d) => sum + (Number(d.data().costMicroUsd) || 0), 0);
+  return { attendances: snap.size, costUsd: micro / 1_000_000 };
 };
