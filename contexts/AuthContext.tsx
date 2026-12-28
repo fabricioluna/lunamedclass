@@ -25,7 +25,7 @@ interface AuthContextType {
   isLoadingAuth: boolean;
   loginWithGoogle: () => Promise<void>;
   loginWithEmail: (email: string, pass: string) => Promise<void>;
-  registerWithEmail: (name: string, email: string, pass: string, periodId: string) => Promise<void>;
+  registerWithEmail: (name: string, email: string, pass: string, periodId?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updateUserPeriod: (periodId: string) => Promise<void>;
   logout: () => Promise<void>;
@@ -120,7 +120,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     await signInWithEmailAndPassword(auth, email, pass);
   };
 
-  const registerWithEmail = async (name: string, email: string, pass: string, periodId: string) => {
+  const registerWithEmail = async (name: string, email: string, pass: string, periodId?: string) => {
     const userCredential = await createUserWithEmailAndPassword(auth, email, pass);
     if (userCredential.user) {
       await updateProfile(userCredential.user, { displayName: name });
@@ -131,7 +131,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         email: email,
         photoURL: null,
         role: 'student',
-        periodId: periodId,
+        // O Firestore recusa campo undefined: sem período (porta VIP), o campo nem existe.
+        ...(periodId ? { periodId } : {}),
         createdAt: new Date().toISOString(),
         lastLogin: new Date().toISOString()
       };

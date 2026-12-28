@@ -1,11 +1,11 @@
-# 🌙 Luna MedClass - Seu Monitor Virtual de Medicina
+# 🌙 LunaMed - Seu Monitor Virtual de Medicina
 
 ![Versão](https://img.shields.io/badge/versão-6.2.0-blue?style=for-the-badge)
 ![Status](https://img.shields.io/badge/Status-Estável-green?style=for-the-badge)
 ![React](https://img.shields.io/badge/React-19-black?style=for-the-badge&logo=react)
 ![Firebase](https://img.shields.io/badge/Firebase-Realtime-orange?style=for-the-badge&logo=firebase)
 
-O portal **Luna MedClass** é uma plataforma de suporte acadêmico desenvolvida para estudantes de Medicina. O foco é o aprendizado colaborativo e a prática através de simulados avançados com IA e ferramentas de gestão acadêmica.
+O portal **LunaMed** é uma plataforma de suporte acadêmico desenvolvida para estudantes de Medicina. O foco é o aprendizado colaborativo e a prática através de simulados avançados com IA e ferramentas de gestão acadêmica.
 
 ## 🔗 Link do Repositório
 *(Nota: Lembre-se de atualizar este link quando renomear o repositório no GitHub)*

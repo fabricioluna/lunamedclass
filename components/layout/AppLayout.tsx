@@ -17,7 +17,7 @@ const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#f4f7f6] p-4">
         <div className="w-10 h-10 border-4 border-[#003366]/10 border-t-[#D4A017] rounded-full animate-spin mb-4"></div>
-        <h1 className="text-[#003366] font-black uppercase tracking-[0.2em] text-[10px]">Luna Analytics Engine Sincronizando...</h1>
+        <h1 className="text-[#003366] font-black uppercase tracking-[0.2em] text-[10px]">Carregando o LunaMed...</h1>
       </div>
     );
   }
@@ -40,7 +40,7 @@ const AppLayout: React.FC<{ children: ReactNode }> = ({ children }) => {
       </main>
 
       <footer className="print:hidden bg-white border-t py-4 flex flex-col items-center gap-1 mt-auto text-center px-4">
-        <div className="text-gray-400 text-[9px] font-black uppercase tracking-widest">© 2026 Luna MedClass</div>
+        <div className="text-gray-400 text-[9px] font-black uppercase tracking-widest">© 2026 LunaMed</div>
         <div className="text-[#D4A017] text-[9px] font-black uppercase tracking-[0.1em]">Desenvolvido por Fabrício Luna</div>
         <div className="text-[7px] text-gray-300 font-black uppercase tracking-tighter mt-1">Build {APP_VERSION}</div>
       </footer>

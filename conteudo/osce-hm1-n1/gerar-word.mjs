@@ -119,7 +119,7 @@ const doc = (s) => {
   const statusFill = publicada ? 'E6F4EA' : 'FFF4E0';
 
   const children = [
-    p([run('LUNA MEDCLASS · ESTAÇÃO OSCE ESTÁTICA · HM1 · UNIDADE N1', { size: 16, bold: true, color: GOLD, characterSpacing: 30 })], { spacing: { after: 80 } }),
+    p([run('LUNAMED · ESTAÇÃO OSCE ESTÁTICA · HM1 · UNIDADE N1', { size: 16, bold: true, color: GOLD, characterSpacing: 30 })], { spacing: { after: 80 } }),
     p([run(`${s.code} · ${s.title}`, { size: 34, bold: true, color: NAVY })], { spacing: { after: 120 } }),
     table([CONTENT], null, [[cell(statusText, CONTENT, { fill: statusFill, bold: true })]]),
     p('', { spacing: { after: 60 } }),
@@ -175,7 +175,7 @@ const doc = (s) => {
   ];
 
   return new Document({
-    creator: 'Luna MedClass',
+    creator: 'LunaMed',
     title: `${s.code} · ${s.title}`,
     styles: { default: { document: { run: { font: 'Arial', size: 20 } } } },
     numbering: { config: [{ reference: 'q', levels: [{ level: 0, format: LevelFormat.DECIMAL, text: '%1.', alignment: AlignmentType.LEFT, style: { paragraph: { indent: { left: 500, hanging: 360 } } } }] }] },

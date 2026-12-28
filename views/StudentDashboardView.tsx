@@ -148,7 +148,7 @@ const StudentDashboardView: React.FC<StudentDashboardProps> = ({ onBack }) => {
           </div>
           <div>
             <h2 className="text-2xl font-black">{displayName}</h2>
-            <p className="text-blue-200 text-xs uppercase tracking-widest mt-1">Nível {userLevel} • {profileSafe?.periodId ? `Período ${profileSafe.periodId}` : 'Luna MedClass'}</p>
+            <p className="text-blue-200 text-xs uppercase tracking-widest mt-1">Nível {userLevel} • {profileSafe?.periodId ? `Período ${profileSafe.periodId}` : 'LunaMed'}</p>
           </div>
         </div>
 

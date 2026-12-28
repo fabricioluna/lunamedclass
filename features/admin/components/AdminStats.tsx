@@ -472,7 +472,7 @@ const AdminStats: React.FC<AdminStatsProps> = ({
       doc.text(`Página ${i} de ${pageCount}`, 196, 290, { align: 'right' });
     }
 
-    doc.save(`LunaMedClass_Relatorio_${new Date().toISOString().split('T')[0]}.pdf`);
+    doc.save(`LunaMed_Relatorio_${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
   return (

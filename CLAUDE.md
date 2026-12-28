@@ -1,4 +1,4 @@
-# CLAUDE.md — Luna MedClass
+# CLAUDE.md — LunaMed
 
 Guia de padrões para quem (humano ou IA) for tocar este código. Não é um tour pela stack —
 é a lista do que **não pode regredir**, decisões já erradas uma vez e corrigidas a duras penas.
@@ -20,8 +20,8 @@ Guia de padrões para quem (humano ou IA) for tocar este código. Não é um tou
    exceção esquecida numa tela nova.
 
 2. **Toda rota nova nasce protegida** (`<ProtectedRoute>` em `routes/AppRoutes.tsx`), a menos
-   que seja uma exceção deliberada e documentada (`/survey`, `/calculators`, `/career-quiz`,
-   `/medical-events`, `/simulators` — decisão D6, turma piloto com link público). Mesmo nas
+   que seja uma exceção deliberada e documentada (`/`, `/vip`, `/survey`,
+   `/calculators`, `/simulators`: só apresentação ou ferramenta sem dado de aluno — decisão D6). Mesmo nas
    exceções, **a autoridade real de acesso é a Firestore Security Rule (`firestore.rules`),
    nunca um `if (user.role === 'admin')` dentro do componente** (D5: o campo `role` em
    `users/{uid}` é decorativo, só UI — qualquer regra que dependa dele pode ser burlada pelo

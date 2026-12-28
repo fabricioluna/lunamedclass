@@ -6,7 +6,7 @@ import { isFeatureLocked, getFeatureLockState, ALL_UNITS } from '../../../utils/
 
 /**
  * Interface rigorosa para controle granular de funcionalidades.
- * Reflete os módulos descritos no ecossistema Luna MedClass.
+ * Reflete os módulos descritos no ecossistema LunaMed.
  */
 interface AvailableFeature {
   id: 'quiz' | 'lab_osce' | 'materials';

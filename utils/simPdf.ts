@@ -216,7 +216,7 @@ class Page {
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(7.5);
       doc.setTextColor(156, 163, 175);
-      doc.text('Luna MedClass · Plantão Virtual', margin, h - 7);
+      doc.text('LunaMed · Plantão Virtual', margin, h - 7);
       doc.text(`Página ${p} de ${pages}`, w - margin, h - 7, { align: 'right' });
     }
   }

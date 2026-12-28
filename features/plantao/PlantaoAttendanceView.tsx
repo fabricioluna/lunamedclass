@@ -205,7 +205,7 @@ const PlantaoAttendance: React.FC = () => {
       const { downloadAttendancePdf, downloadFeedbackPdf } = await import('../../utils/simPdf');
       const report = {
         ...buildAttendanceReport(info, session, models, freeCostUsd(session, models), images, startedAt),
-        adminNote: 'Plantão Virtual Luna MedClass. Paciente, preceptor e feedback gerados por inteligência artificial: use como estudo, não como conduta oficial.',
+        adminNote: 'Plantão Virtual LunaMed. Paciente, preceptor e feedback gerados por inteligência artificial: use como estudo, não como conduta oficial.',
       };
       const date = new Date().toISOString().slice(0, 10);
       if (kind === 'feedback') await downloadFeedbackPdf(report, `feedback-plantao-virtual-${date}.pdf`);
